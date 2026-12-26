@@ -61,6 +61,16 @@ static const link_cfg_t cfg_default =
         // 왼쪽 Shift + A. 이유는 qmk/vial/config.h 에 있다 (값도 같이 맞춘다).
         .unlock_cnt = 2,
         .unlock_key = { 0xE1, 0x04 },
+
+        .has_item    = 1,
+        .item_bright = { 100, 100, 100, 100, 100 },
+        .item_rgb =
+            {
+                { 255, 255, 255 },    // 키 누름     흰색
+                { 255,   0, 255 },    // CapsLock    보라
+                { 255,   0,   0 },    // PC 미연결   빨강
+                { 255, 106,   0 },    // 키보드 없음 주황
+            },
     };
 
 static link_cfg_t cfg;          // 지금 쓰는 값
@@ -89,8 +99,17 @@ static bool recIsValid(const cfg_rec_t *p_rec)
   if (p_rec->cfg.bright > LINK_CFG_BRIGHT_MAX) return false;
   if (p_rec->cfg.unlock_cnt < LINK_CFG_UNLOCK_MIN) return false;
   if (p_rec->cfg.unlock_cnt > LINK_CFG_UNLOCK_MAX) return false;
+  for (int i = 0; i < LINK_ITEM_MAX; i++)
+    if (p_rec->cfg.item_bright[i] > LINK_CFG_BRIGHT_MAX) return false;
 
   return true;
+}
+
+static void cfgSetDefaultItem(link_cfg_t *p_cfg)
+{
+  p_cfg->has_item = 1;
+  memcpy(p_cfg->item_bright, cfg_default.item_bright, sizeof(p_cfg->item_bright));
+  memcpy(p_cfg->item_rgb,    cfg_default.item_rgb,    sizeof(p_cfg->item_rgb));
 }
 
 // 마지막으로 유효한 기록을 읽고, 덧붙일 자리를 돌려준다 (꽉 찼으면 CFG_REC_MAX).
@@ -120,6 +139,7 @@ static uint32_t recScan(link_cfg_t *p_cfg, bool *p_found)
     if (recIsValid(&rec) == true)
     {
       *p_cfg   = rec.cfg;
+      if (p_cfg->has_item == 0) cfgSetDefaultItem(p_cfg);
       *p_found = true;
     }
   }
@@ -188,6 +208,17 @@ bool linkCfgSetLed(uint8_t bright, uint8_t led_on, const uint8_t *p_layer_rgb)
   return true;
 }
 
+bool linkCfgSetItem(const uint8_t *p_bright, const uint8_t *p_rgb)
+{
+  for (int i = 0; i < LINK_ITEM_MAX; i++)
+    if (p_bright[i] > LINK_CFG_BRIGHT_MAX) return false;
+
+  memcpy(cfg.item_bright, p_bright, sizeof(cfg.item_bright));
+  memcpy(cfg.item_rgb,    p_rgb,    sizeof(cfg.item_rgb));
+
+  return true;
+}
+
 uint8_t linkCfgGetLedOn(void)
 {
   uint8_t on = LINK_LED_ALL & ~LINK_LED_KEY & ~cfg.led_off;
@@ -214,6 +245,7 @@ void linkCfgDefaultLed(void)
 {
   linkCfgSetLed(cfg_default.bright, LINK_LED_ALL,
                 (const uint8_t *)cfg_default.layer_rgb);
+  cfgSetDefaultItem(&cfg);
 }
 
 bool linkCfgIsDirty(void)
@@ -361,6 +393,16 @@ void cliCmd(cli_args_t *args)
     for (int i = 0; i < LINK_CFG_LAYER_MAX; i++)
       cliPrintf("layer %d   : %02X%02X%02X\n", i,
                 cfg.layer_rgb[i][0], cfg.layer_rgb[i][1], cfg.layer_rgb[i][2]);
+    {
+      const char *name[LINK_ITEM_MAX] = {"layer", "key", "caps", "no-pc", "no-kbd"};
+
+      for (int i = 0; i < LINK_ITEM_MAX; i++)
+      {
+        cliPrintf("%-9s : %3d %%", name[i], cfg.item_bright[i]);
+        if (i > 0) cliPrintf("  %02X%02X%02X", cfg.item_rgb[i-1][0], cfg.item_rgb[i-1][1], cfg.item_rgb[i-1][2]);
+        cliPrintf("\n");
+      }
+    }
     cliPrintf("unlock    :");
     for (int i = 0; i < cfg.unlock_cnt; i++) cliPrintf(" 0x%02X", cfg.unlock_key[i]);
     cliPrintf("\n");

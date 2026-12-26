@@ -304,6 +304,25 @@ bool linkCmdHandle(uint8_t *p_data, uint8_t length, bool vial_locked)
       break;
     }
 
+    case LINK_CMD_ITEM_GET:
+    {
+      const link_cfg_t *p_cfg = linkCfgGet();
+
+      memset(&p_data[2], 0, length - 2);
+      memcpy(&p_data[3], p_cfg->item_bright, sizeof(p_cfg->item_bright));
+      memcpy(&p_data[8], p_cfg->item_rgb,    sizeof(p_cfg->item_rgb));
+      break;
+    }
+
+    case LINK_CMD_ITEM_SET:
+    {
+      bool ok = linkCfgSetItem(&p_data[3], &p_data[8]);
+
+      memset(&p_data[2], 0, length - 2);
+      p_data[2] = ok ? LINK_RC_OK : LINK_RC_RANGE;
+      break;
+    }
+
     case LINK_CMD_CFG_CTRL:
     {
       uint8_t op = p_data[2];

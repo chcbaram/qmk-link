@@ -36,6 +36,19 @@
                                  LINK_LED_NO_PC | LINK_LED_NO_KBD)
 
 
+// 색과 밝기를 따로 갖는 표시들. 레이어만 색이 여덟이라 layer_rgb 에 따로 있다.
+enum
+{
+  LINK_ITEM_LAYER = 0,
+  LINK_ITEM_KEY,
+  LINK_ITEM_CAPS,
+  LINK_ITEM_NO_PC,
+  LINK_ITEM_NO_KBD,
+  LINK_ITEM_MAX
+};
+#define LINK_ITEM_RGB_MAX       (LINK_ITEM_MAX - 1)     /* 레이어를 뺀 넷 */
+
+
 typedef struct __attribute__((packed))
 {
   uint8_t bright;                           /* 0~100. 0 이면 LED 를 끈다 */
@@ -48,6 +61,11 @@ typedef struct __attribute__((packed))
   //   이 칸이 없던 기록은 여기가 0 이다. "끈 것 없음" 으로 읽혀야 옛 설정이 산다.
   //   칸을 더할 때도 이렇게 뒤에 붙이고 0 이 기본이 되게 한다.
   uint8_t led_off;
+
+  // 0 이면 이 아래 칸이 없던 기록이다. 읽을 때 기본값으로 채운다 (link_cfg.c).
+  uint8_t has_item;
+  uint8_t item_bright[LINK_ITEM_MAX];       /* 0~100. 전체 밝기(bright)에 곱한다 */
+  uint8_t item_rgb[LINK_ITEM_RGB_MAX][3];   /* LINK_ITEM_KEY 부터 */
 } link_cfg_t;
 
 typedef enum
@@ -69,6 +87,9 @@ const link_cfg_t *linkCfgGet(void);
 // LED 설정만 바꾼다 (RAM). 잠금 해제 조합은 이 길로 못 바꾼다.
 // led_on : LINK_LED_* 를 OR 한 것
 bool linkCfgSetLed(uint8_t bright, uint8_t led_on, const uint8_t *p_layer_rgb);
+
+// p_bright : LINK_ITEM_MAX 개,  p_rgb : LINK_ITEM_RGB_MAX x 3
+bool linkCfgSetItem(const uint8_t *p_bright, const uint8_t *p_rgb);
 
 // 켜 둔 표시들 (LINK_LED_*).
 uint8_t linkCfgGetLedOn(void);

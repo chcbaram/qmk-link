@@ -90,6 +90,9 @@
 //                                   bit4 PC 미연결  bit5 키보드 없음
 //                                   bit1 저장 안 한 변경이 있다 (읽기 전용)
 //     0x0C CFG_SET     req [3][4][8..31] 위와 같은 자리. RAM 만 바뀐다(미리보기)
+//     0x0F ITEM_GET    rsp [2]결과 [3..7]표시별 밝기(0~100) x 5   (LINK_ITEM_* 순서)
+//                          [8..19]색 RGB x 4 (키 누름 · CapsLock · PC 미연결 · 키보드 없음)
+//     0x10 ITEM_SET    req 위와 같은 자리. RAM 만 바뀐다              ← 둘 다 버전 9
 //     0x0D CFG_CTRL    req [2] 0=저장 1=되돌리기 2=LED 기본값
 //     0x0E CFG_UNLOCK  req [2] 0=보기 1=배우기 시작 2=취소
 //                      rsp [2]결과 [3]상태(link_cap_t) [4]진행% [5]개수 [6..9]usage
@@ -127,6 +130,8 @@
 #define LINK_CMD_CFG_SET      0x0C
 #define LINK_CMD_CFG_CTRL     0x0D
 #define LINK_CMD_CFG_UNLOCK   0x0E
+#define LINK_CMD_ITEM_GET     0x0F
+#define LINK_CMD_ITEM_SET     0x10
 
 #define LINK_RC_OK            0
 #define LINK_RC_FAIL          1

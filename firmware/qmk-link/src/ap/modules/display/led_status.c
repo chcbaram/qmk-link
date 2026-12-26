@@ -14,10 +14,11 @@
 //   보라 계속 켜짐   정상 + 레이어 0 + CapsLock 켜짐
 //   흰색 짧게        키가 눌렸다 (최우선)
 //
-// 소등을 뺀 다섯은 웹에서 하나씩 끌 수 있다 (link_cfg.h 의 LINK_LED_*).
+// 위 색은 기본값이다. 소등을 뺀 다섯은 웹에서 색 · 밝기를 바꾸고 하나씩 끌 수
+// 있다 (link_cfg.h 의 LINK_LED_* · LINK_ITEM_*).
 // 끈 표시는 그 자리가 꺼진 채로 있다. 다 끄면 LED 가 아예 안 켜진다.
 //
-// 아래 색은 전부 0~255 의 "무슨 색인가" 다. 밝기는 ledScale() 이 한 번에 곱한다.
+// 설정의 색은 전부 0~255 의 "무슨 색인가" 다. 밝기는 ledScale() 이 한 번에 곱한다.
 // WS2812 는 값이 조금만 커도 눈이 아파서 100% 도 LED_LEVEL_MAX 까지만 쓴다.
 
 #define LED_KEY_FLASH_MS    30
@@ -26,7 +27,6 @@
 
 typedef struct
 {
-  uint8_t  rgb[3];
   uint16_t period_ms;
   uint16_t on_ms;
 } led_pattern_t;
@@ -36,21 +36,12 @@ static const led_pattern_t led_pattern[LED_ST_MAX] =
     {
         // ★ PC 가 자면 끈다. 서스펜드 중에는 전류를 줄여야 하고,
         //   책상 위에서 혼자 빛나는 것도 거슬린다.
-        [LED_ST_SUSPEND] = { {  0,   0,   0}, 1000, 1000 },
-        [LED_ST_NO_PC ] = { {255,   0,   0},  400,  200 },
-        [LED_ST_NO_KBD] = { {255, 106,   0}, 1000,  500 },
-        // on_ms 가 period_ms 이상이면 계속 켜진다. 색은 레이어 색이 대신한다.
-        [LED_ST_READY ] = { {  0, 255,   0}, 1000, 1000 },
+        [LED_ST_SUSPEND] = { 1000, 1000 },
+        [LED_ST_NO_PC ] = {  400,  200 },
+        [LED_ST_NO_KBD] = { 1000,  500 },
+        // on_ms 가 period_ms 이상이면 계속 켜진다.
+        [LED_ST_READY ] = { 1000, 1000 },
     };
-
-static const uint8_t led_key_rgb[3]  = {255, 255, 255};
-
-// CapsLock 이 켜져 있으면 레이어 0 의 색을 바꾼다.
-// 다른 레이어에서는 레이어 색이 이긴다 — 안 그러면 지금 레이어를 알 수 없다.
-// 레이어 색을 꺼 뒀으면 가릴 것이 없으므로 어느 레이어에서나 보여 준다.
-// 호스트가 SET_REPORT 로 알려준다 (usbd_hid.c 의 tud_hid_set_report_cb).
-static const uint8_t led_caps_rgb[3] = {255, 0, 255};
-static const uint8_t led_off_rgb[3]  = {0, 0, 0};
 
 static uint32_t key_time  = 0;
 static bool     key_valid = false;
@@ -63,15 +54,23 @@ static uint32_t color_pre = 0xFFFFFFFF;
 //
 // ★ 밝기는 제곱으로 준다. 눈은 어두운 쪽에 민감해서 그대로 곱하면
 //   슬라이더 아래쪽 몇 칸에서 다 변하고 나머지는 차이가 안 보인다.
-static uint32_t ledScale(const uint8_t *p_rgb)
+//
+//   전체 밝기와 표시별 밝기를 곱한 뒤에 제곱한다.
+static uint32_t ledScale(uint8_t item, const uint8_t *p_rgb)
 {
-  uint32_t bright = linkCfgGet()->bright;
-  uint32_t level  = (LED_LEVEL_MAX * bright * bright + 5000) / 10000;
-  uint32_t out[3];
+  const link_cfg_t *p_cfg  = linkCfgGet();
+  uint64_t          bright = (uint32_t)p_cfg->bright * p_cfg->item_bright[item];   // 0~10000
+  uint8_t           out[3];
+  uint8_t           top = 0;
 
-  if (bright > 0 && level == 0) level = 1;
+  for (int i=0; i<3; i++)
+  {
+    out[i] = (uint8_t)((p_rgb[i] * LED_LEVEL_MAX * bright * bright + 12750000000ULL) / 25500000000ULL);
+    if (p_rgb[i] > p_rgb[top]) top = i;
+  }
 
-  for (int i=0; i<3; i++) out[i] = (p_rgb[i] * level + 127) / 255;
+  // 켜 두었는데 너무 어두워 0 으로 깎였으면 가장 센 색 하나는 남긴다.
+  if (bright > 0 && p_rgb[top] > 0 && out[top] == 0) out[top] = 1;
 
   return WS2812_RGB(out[0], out[1], out[2]);
 }
@@ -124,13 +123,13 @@ void ledStatusUpdate(void)
       (led_on & LINK_LED_KEY) != 0 &&
       ledStatusGet() != LED_ST_SUSPEND)
   {
-    color = ledScale(led_key_rgb);
+    color = ledScale(LINK_ITEM_KEY, linkCfgGet()->item_rgb[LINK_ITEM_KEY - 1]);
   }
   else
   {
     led_status_t         status    = ledStatusGet();
     const led_pattern_t *p_pattern = &led_pattern[status];
-    const uint8_t       *p_rgb     = p_pattern->rgb;
+    uint32_t             on_color  = 0;      // 끈 표시는 0 인 채로 남는다
 
     key_valid = false;
 
@@ -140,26 +139,33 @@ void ledStatusUpdate(void)
       {
         uint8_t layer = qmkGetLayer();
 
-        if ((led_on & LINK_LED_LAYER) == 0)  p_rgb = led_off_rgb;
-        else if (layer < LINK_CFG_LAYER_MAX) p_rgb = linkCfgGet()->layer_rgb[layer];
+        if ((led_on & LINK_LED_LAYER) != 0 && layer < LINK_CFG_LAYER_MAX)
+          on_color = ledScale(LINK_ITEM_LAYER, linkCfgGet()->layer_rgb[layer]);
 
 #ifdef _USE_HW_USB
+        // CapsLock 은 호스트가 SET_REPORT 로 알려준다 (usbd_hid.c).
+        //
+        // 레이어 0 에서만 색을 바꾼다. 다른 레이어에서는 레이어 색이 이긴다 —
+        // 안 그러면 지금 레이어를 알 수 없다. 레이어 색을 꺼 뒀으면 가릴 것이
+        // 없으므로 어느 레이어에서나 보여 준다.
         if ((led_on & LINK_LED_CAPS) != 0 &&
             (layer == 0 || (led_on & LINK_LED_LAYER) == 0) &&
             (usbdHidGetLed() & KEYBOARD_LED_CAPSLOCK))
         {
-          p_rgb = led_caps_rgb;
+          on_color = ledScale(LINK_ITEM_CAPS, linkCfgGet()->item_rgb[LINK_ITEM_CAPS - 1]);
         }
 #endif
         break;
       }
 
       case LED_ST_NO_PC:
-        if ((led_on & LINK_LED_NO_PC) == 0) p_rgb = led_off_rgb;
+        if ((led_on & LINK_LED_NO_PC) != 0)
+          on_color = ledScale(LINK_ITEM_NO_PC, linkCfgGet()->item_rgb[LINK_ITEM_NO_PC - 1]);
         break;
 
       case LED_ST_NO_KBD:
-        if ((led_on & LINK_LED_NO_KBD) == 0) p_rgb = led_off_rgb;
+        if ((led_on & LINK_LED_NO_KBD) != 0)
+          on_color = ledScale(LINK_ITEM_NO_KBD, linkCfgGet()->item_rgb[LINK_ITEM_NO_KBD - 1]);
         break;
 
       default:
@@ -167,7 +173,7 @@ void ledStatusUpdate(void)
     }
 
     // now 를 주기로 나눈 나머지를 쓰면 상태 변수 없이 패턴이 돈다.
-    color = ((now % p_pattern->period_ms) < p_pattern->on_ms) ? ledScale(p_rgb) : 0;
+    color = ((now % p_pattern->period_ms) < p_pattern->on_ms) ? on_color : 0;
   }
 
   if (color != color_pre)

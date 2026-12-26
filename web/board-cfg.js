@@ -9,6 +9,8 @@ const CMD_CFG_GET    = 0x0B;
 const CMD_CFG_SET    = 0x0C;
 const CMD_CFG_CTRL   = 0x0D;
 const CMD_CFG_UNLOCK = 0x0E;
+const CMD_ITEM_GET   = 0x0F;
+const CMD_ITEM_SET   = 0x10;
 
 const CTRL_SAVE = 0, CTRL_REVERT = 1, CTRL_DEFAULT = 2;
 const CAP_WAIT  = 1, CAP_DONE    = 2;               // link_cap_t
@@ -16,8 +18,15 @@ const CAP_WAIT  = 1, CAP_DONE    = 2;               // link_cap_t
 const VERSION_MIN = 9;                              // LED 표시를 하나씩 끄는 버전
 const LAYER_MAX   = 8;
 
-// LED 표시 — link_cfg.h 의 LINK_LED_* 와 같아야 한다. bit1 은 "저장 안 함" 이다.
-const LED_ON = { cfgOnKey: 0x01, cfgOnLayer: 0x04, cfgOnCaps: 0x08, cfgOnNoPc: 0x10, cfgOnNoKbd: 0x20 };
+// LED 표시. ★ 순서는 link_cfg.h 의 LINK_ITEM_*, bit 는 LINK_LED_* 와 같아야 한다.
+// 레이어는 색이 여덟이라 아래 "레이어 색" 줄에 따로 있다.
+const ITEMS = [
+  { id: 'Layer', bit: 0x04, name: '레이어',      note: '평소에 켜져 있는 색 — 아래에서 고른다', color: false },
+  { id: 'Key',   bit: 0x01, name: '키 누름',     note: '누를 때 짧게', color: true },
+  { id: 'Caps',  bit: 0x08, name: 'CapsLock',    note: '레이어 표시가 켜져 있으면 레이어 0 에서만', color: true },
+  { id: 'NoPc',  bit: 0x10, name: 'PC 미연결',   note: '빠른 점멸', color: true },
+  { id: 'NoKbd', bit: 0x20, name: '키보드 없음', note: '느린 점멸', color: true },
+];
 const FLAG_UNSAVED = 0x02;
 
 const $ = (id) => document.getElementById(id);
@@ -61,7 +70,18 @@ export function initBoardCfg(opt) {
   }
 
   $('cfgBright').oninput  = preview;
-  for (const id in LED_ON) $(id).onchange = preview;
+  for (const it of ITEMS) {
+    const row = document.createElement('div');
+
+    row.className = 'item';
+    row.id = 'cfgRow' + it.id;
+    row.innerHTML = `<label><input type="checkbox" id="cfgOn${it.id}">${it.name}</label>`
+      + (it.color ? `<input type="color" id="cfgRgb${it.id}" aria-label="${it.name} 색">` : '<span></span>')
+      + `<input type="range" id="cfgDim${it.id}" min="0" max="100" aria-label="${it.name} 밝기">`
+      + `<span id="cfgDimVal${it.id}"></span><span class="note">${it.note}</span>`;
+    $('cfgItems').append(row);
+    for (const e of row.querySelectorAll('input')) e.oninput = preview;
+  }
   $('cfgSave').onclick    = () => ctrl(CTRL_SAVE, '저장했다');
   $('cfgRevert').onclick  = () => ctrl(CTRL_REVERT, '저장된 값으로 되돌렸다');
   $('cfgDefault').onclick = () => ctrl(CTRL_DEFAULT, '기본값이다. 저장해야 남는다');
@@ -115,22 +135,43 @@ export async function closeBoardCfg() {
 }
 
 // ── LED ────────────────────────────────────────────────
+function hexColor(r, o) {
+  return '#' + [...r.slice(o, o + 3)].map(v => v.toString(16).padStart(2, '0')).join('');
+}
+
+function putColor(a, o, id) {
+  const v = parseInt($(id).value.slice(1), 16);
+
+  a[o] = v >> 16; a[o + 1] = (v >> 8) & 0xFF; a[o + 2] = v & 0xFF;
+}
+
 async function readLed() {
   const r = await call(CMD_CFG_GET, []);
   if (r[2] !== 0) throw new Error('CFG_GET');
 
   $('cfgBright').value  = r[3];
-  for (const id in LED_ON) $(id).checked = (r[4] & LED_ON[id]) !== 0;
+  for (const it of ITEMS) $('cfgOn' + it.id).checked = (r[4] & it.bit) !== 0;
   for (let i = 0; i < LAYER_MAX; i++) {
-    $('cfgLayer' + i).value = '#' + [...r.slice(8 + i * 3, 11 + i * 3)]
-      .map(v => v.toString(16).padStart(2, '0')).join('');
+    $('cfgLayer' + i).value = hexColor(r, 8 + i * 3);
   }
+
+  const q = await call(CMD_ITEM_GET, []);
+  if (q[2] !== 0) throw new Error('ITEM_GET');
+
+  ITEMS.forEach((it, i) => {
+    $('cfgDim' + it.id).value = q[3 + i];
+    if (it.color) $('cfgRgb' + it.id).value = hexColor(q, 8 + (i - 1) * 3);
+  });
   showState((r[4] & FLAG_UNSAVED) !== 0);
 }
 
 function showState(isUnsaved, msg) {
   unsaved = isUnsaved;
   $('cfgBrightVal').textContent = $('cfgBright').value === '0' ? '끔' : $('cfgBright').value + '%';
+  for (const it of ITEMS) {
+    $('cfgDimVal' + it.id).textContent = $('cfgDim' + it.id).value + '%';
+    $('cfgRow' + it.id).classList.toggle('off', !$('cfgOn' + it.id).checked);
+  }
   $('cfgAllOff').style.display = ledFlags() === 0 ? '' : 'none';
   $('cfgSave').disabled   = !unsaved;
   $('cfgRevert').disabled = !unsaved;
@@ -138,7 +179,7 @@ function showState(isUnsaved, msg) {
 }
 
 function ledFlags() {
-  return Object.keys(LED_ON).reduce((v, id) => v | ($(id).checked ? LED_ON[id] : 0), 0);
+  return ITEMS.reduce((v, it) => v | ($('cfgOn' + it.id).checked ? it.bit : 0), 0);
 }
 
 function ledArgs() {
@@ -146,13 +187,17 @@ function ledArgs() {
 
   a[1] = Number($('cfgBright').value);
   a[2] = ledFlags();
-  for (let i = 0; i < LAYER_MAX; i++) {
-    const v = parseInt($('cfgLayer' + i).value.slice(1), 16);
+  for (let i = 0; i < LAYER_MAX; i++) putColor(a, 6 + i * 3, 'cfgLayer' + i);
+  return a;
+}
 
-    a[6 + i * 3] = v >> 16;
-    a[7 + i * 3] = (v >> 8) & 0xFF;
-    a[8 + i * 3] = v & 0xFF;
-  }
+function itemArgs() {
+  const a = new Array(30).fill(0);
+
+  ITEMS.forEach((it, i) => {
+    a[1 + i] = Number($('cfgDim' + it.id).value);
+    if (it.color) putColor(a, 6 + (i - 1) * 3, 'cfgRgb' + it.id);
+  });
   return a;
 }
 
@@ -167,7 +212,8 @@ async function preview() {
     do {
       again = false;
       const r = await call(CMD_CFG_SET, ledArgs());
-      if (r[2] !== 0) throw new Error('CFG_SET');
+      const q = await call(CMD_ITEM_SET, itemArgs());
+      if (r[2] !== 0 || q[2] !== 0) throw new Error('CFG_SET');
     } while (again);
   } catch {
     showState(true, '보드가 답하지 않는다');
