@@ -12,8 +12,10 @@ const VID = 0x0483;
 //   잘못 고르면 "모르는 명령(0xFF)" 만 돌아온다. 실제로 파이썬 도구가 그렇게
 //   wish-he 를 열었다.
 //
-//   0x5305 는 지금 PID, 0x5400~0x540F 는 저장된 레이아웃마다 바뀔 PID 다.
-const PID_LIST = [0x5305];
+//   PID_DEFAULT 는 담아 둔 SLOT 이 없을 때의 PID 다 (hw_def.h 의 HW_USB_PID 와 같아야 한다).
+//   0x5400~0x540F 는 저장된 레이아웃마다 바뀌는 PID 다.
+const PID_DEFAULT = 0x5306;
+const PID_LIST = [PID_DEFAULT];
 for (let i = 0; i < 16; i++) PID_LIST.push(0x5400 + i);
 const CMD_PREFIX  = 0xA0;
 const TREE_VIA    = 0;
@@ -88,7 +90,7 @@ function applyFirmware(vialLocked) {
 
   $('fwNote').textContent = isVial
     ? 'Vial 펌웨어 — 보드에 저장만 하면 Vial 이 장치에서 바로 읽어간다. 파일은 보관용이다.'
-      + (vialLocked ? '  (Vial 잠금 상태 — 매크로 편집 등은 좌우 Shift 5초로 푼다. 키 읽기는 잠겨도 된다)' : '')
+      + (vialLocked ? '  (Vial 잠금 상태 — 매크로 편집 등은 왼쪽 Shift + A 5초로 푼다. 키 읽기는 잠겨도 된다)' : '')
     : 'VIA 펌웨어 — 보드에 담은 뒤 layout-via.json 을 받아 VIA 의 Design 탭에 한 번 넣는다. '
       + '그 뒤로는 꽂는 대로 VIA 가 알아서 고른다.';
   $('fwNote').style.display = '';
@@ -446,7 +448,7 @@ function btn(label, fn, cls) {
 function slotPid() {
   if (editSlot >= 0) return PID_BASE + editSlot;
   if (activeSlot >= 0) return PID_BASE + activeSlot;
-  return 0x5305;
+  return PID_DEFAULT;
 }
 
 // ── ④ 담기 안내 ────────────────────────────────────────

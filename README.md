@@ -133,7 +133,7 @@ CLI 로 보려면 `kbd`, 파일로 넣고 빼려면 [`tools/kbd_upload.py`](firm
 | **VIA** | [usevia.app](https://usevia.app) → Design 탭에 [`keyboards/qmk-link/layout-via.json`](firmware/qmk-link/keyboards/qmk-link/layout-via.json) 을 넣는다 |
 | **Vial** | [vial.rocks](https://vial.rocks) — **정의를 장치가 직접 내주므로 파일이 필요 없다** |
 
-Vial 은 편집 전에 **잠금 해제**가 필요하다 — **좌우 Shift 를 함께 5초 이상** 누른다.
+Vial 은 편집 전에 **잠금 해제**가 필요하다 — **왼쪽 Shift + A 를 함께 5초 이상** 누른다.
 
 ### 배열에 대해
 

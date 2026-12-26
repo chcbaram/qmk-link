@@ -121,7 +121,7 @@ Received invalid protocol version from device
 ## ★ 저장 SLOT — VIA 가 정의를 VID/PID 로 찾기 때문이다
 
 보드는 꽂힌 키보드의 레이아웃이 몇 번 SLOT 에 담겨 있는지에 따라
-PID 를 **`0x5400` + SLOT** 으로 바꿔 보고한다. 담아 둔 것이 없으면 `0x5305` 다.
+PID 를 **`0x5400` + SLOT** 으로 바꿔 보고한다. 담아 둔 것이 없으면 `0x5306` 이다.
 
 - **Vial** — 정의를 장치에서 직접 읽어간다. 담기만 하면 바로 그 배열이 뜬다
 - **VIA** — 정의를 VID/PID 로 찾는다. 내려받은 `layout-via.json` 을 Design 탭에

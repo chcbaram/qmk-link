@@ -121,8 +121,8 @@ Vial 키보드는 보통 둘 다 켜서 아무도 안 밟았던 자리다.
 
 #define BUILD_ID ((uint32_t)0x00514C4B)          /* "QLK" */
 #define VIAL_KEYBOARD_UID {0x6B, 0xF3, ...}      /* 8바이트, 한 번 정하면 안 바꾼다 */
-#define VIAL_UNLOCK_COMBO_ROWS {14, 14}
-#define VIAL_UNLOCK_COMBO_COLS { 1,  5}
+#define VIAL_UNLOCK_COMBO_ROWS {14, 0}
+#define VIAL_UNLOCK_COMBO_COLS { 1, 4}
 ```
 
 **★ `BUILD_ID` 를 고정한다.** vial-qmk 의 `util/build_id.py` 는 이걸 **빌드마다 난수로**
@@ -130,14 +130,13 @@ Vial 키보드는 보통 둘 다 켜서 아무도 안 밟았던 자리다.
 고정값을 박고 EEPROM 배치를 바꿀 때만 손으로 올린다.
 (위 실증에서 `0x1F4065 : 4B 4C 51` 이 이 값이다)
 
-**★ unlock 조합은 좌우 Shift 다.** 좌표가 HID usage 라 물리 위치와 무관하므로,
+**★ unlock 조합은 왼쪽 Shift + A 다.** 좌표가 HID usage 라 물리 위치와 무관하므로,
 고르는 기준이 다르다 — **어떤 키보드에나 있는 키**여야 한다.
-60% 중에는 오른쪽 Ctrl 이 없는 것도 있다. 좌우 Shift 는 없는 키보드가 사실상 없고
-둘을 몇 초씩 함께 누르는 일도 실수로는 잘 일어나지 않는다.
+처음에는 좌우 Shift 였는데 분리형 키보드에는 오른쪽 Shift 가 없는 것이 많았다 (사용자 제보).
 
 ```
 LSFT usage 0xE1 -> row 14, col 1
-RSFT usage 0xE5 -> row 14, col 5
+A    usage 0x04 -> row  0, col 4
 ```
 
 ### `matrix_is_on()` 을 우리가 준다

@@ -28,13 +28,13 @@
 //   좌표가 HID usage 라 물리 위치와 무관하다. 그래서 고르는 기준이 다르다 —
 //   **어떤 키보드에나 있는 키**여야 한다. 60% 에는 오른쪽 Ctrl 이 없는 것도 있다.
 //
-//   좌우 Shift 로 정했다. 없는 키보드가 사실상 없고, 둘을 몇 초씩 함께 누르는 일도
-//   실수로는 잘 일어나지 않는다.
+//   왼쪽 Shift + A 다. 처음에는 좌우 Shift 였는데, 분리형 키보드에는 오른쪽 Shift 가
+//   없는 것이 많아서 잠금을 풀 길이 없었다 (사용자 제보).
 //
 //     LSFT usage 0xE1 -> row 14, col 1
-//     RSFT usage 0xE5 -> row 14, col 5
-#define VIAL_UNLOCK_COMBO_ROWS {14, 14}
-#define VIAL_UNLOCK_COMBO_COLS { 1,  5}
+//     A    usage 0x04 -> row  0, col 4
+#define VIAL_UNLOCK_COMBO_ROWS {14, 0}
+#define VIAL_UNLOCK_COMBO_COLS { 1, 4}
 
 
 // ★ QMK Settings 가 전제하는 두 기능.
