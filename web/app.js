@@ -908,9 +908,10 @@ function render() {
     d.style.top = k.y * U + 'px';
     d.style.width = k.w * U - 4 + 'px';
     d.style.height = k.h * U - 4 + 'px';
-    d.textContent = isMouseUsage(k.usage) ? MOUSE_LABELS[k.usage - USAGE.BTN1]
+    d.textContent = isMouseUsage(k.usage) ? MOUSE_NAMES[k.usage - USAGE.BTN1]
                   : k.usage !== null ? (NAME_OF[k.usage] || '0x' + k.usage.toString(16)) : k.label;
-    d.title = k.usage !== null ? (NAME_OF[k.usage] ? NAME_OF[k.usage] + ' ' : '') + '0x' + k.usage.toString(16).toUpperCase() : '아직 안 배움';
+    d.title = isMouseUsage(k.usage) ? MOUSE_TITLES[k.usage - USAGE.BTN1]
+            : k.usage !== null ? (NAME_OF[k.usage] ? NAME_OF[k.usage] + ' ' : '') + '0x' + k.usage.toString(16).toUpperCase() : '아직 안 배움';
     d.onclick = () => {
       cursor = i; render(); refreshUi();
       log('이 자리의 키를 누른다. 못 누르는 키면 아래에서 이름으로 직접 넣는다.');
@@ -997,9 +998,13 @@ function clearAll() {
 //   그래서 배운 상태로 한 줄을 통째로 넣는다.
 const MOUSE_NAMES = ['BTN1', 'BTN2', 'BTN3', 'BTN4', 'BTN5', 'BTN6', 'BTN7', 'BTN8',
                      'WH_U', 'WH_D', 'WH_L', 'WH_R'];
-// 화면에만 쓰는 이름. 내보내는 파일에는 위 이름이 들어간다.
-const MOUSE_LABELS = ['왼쪽', '오른쪽', '휠 클릭', '뒤로', '앞으로', '버튼 6', '버튼 7', '버튼 8',
-                      '휠 ↑', '휠 ↓', '휠 ←', '휠 →'];
+// 칸에 커서를 올리면 나오는 이름. 앞쪽이 Vial 이 보여 주는 이름이다.
+// ★ 6 ~ 8 은 Vial 에 이름이 없어 코드로 나온다.
+const MOUSE_TITLES = ['Mouse 1 — 왼쪽', 'Mouse 2 — 오른쪽', 'Mouse 3 — 휠 클릭',
+                      'Mouse 4 — 뒤로', 'Mouse 5 — 앞으로',
+                      'Mouse 6 — Vial 에서는 0xd6', 'Mouse 7 — Vial 에서는 0xd7', 'Mouse 8 — Vial 에서는 0xd8',
+                      'Mouse Wheel Up — 휠 위로', 'Mouse Wheel Down — 휠 아래로',
+                      'Mouse Wheel Left — 휠 왼쪽', 'Mouse Wheel Right — 휠 오른쪽'];
 const isMouseUsage = (u) => u !== null && u >= USAGE.BTN1 && u <= USAGE.WH_R;
 const hasMouseRow  = () => keys.some(k => isMouseUsage(k.usage));
 
