@@ -343,6 +343,28 @@
   </div>
 </div>
 
-<script type="module" src="./app.js"></script>
+<!--
+  ★ 스크립트 주소에 판 번호를 붙인다.
+
+    브라우저는 오래 안 바뀐 파일을 며칠씩 다시 묻지 않는다. app.js 만 새것이고
+    usage-table.js 는 옛것인 채로 섞여서, 버튼을 눌러도 아무 일이 없던 적이 있다.
+    __BUILD__ 는 배포할 때 커밋 번호로 바뀐다 (pages.yml). 로컬에서는 열 때마다 새로 읽는다.
+    ★ js 파일을 더하면 아래 목록에도 더한다.
+-->
+<script>
+  const build = '__BUILD__'.startsWith('__') ? Date.now() : '__BUILD__';
+  const map = document.createElement('script');
+  map.type = 'importmap';
+  map.textContent = JSON.stringify({ imports: Object.fromEntries(
+    ['app', 'usage-table', 'presets', 'xz', 'board-cfg', 'tabs', 'firmware', 'picoboot', 'md']
+      .map(n => [`./${n}.js`, `./${n}.js?v=${build}`])) });
+  document.head.append(map);
+  // 스크립트가 죽으면 화면에 남긴다. 안 그러면 "눌러도 아무 일이 없다" 로만 보인다
+  window.addEventListener('error', e => {
+    const box = document.getElementById('log');
+    if (box) box.textContent = '★ 화면 오류 — ' + e.message + ' (강제 새로 고침: ⌘⇧R / Ctrl+Shift+R)';
+  });
+</script>
+<script type="module">import './app.js';</script>
 </body>
 </html>

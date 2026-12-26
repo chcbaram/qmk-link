@@ -43,6 +43,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
+      # 스크립트 주소에 커밋 번호를 붙인다 — 옛 파일과 섞이지 않게 (index.html 주석)
+      - run: |
+          sed -i "s/__BUILD__/${GITHUB_SHA::8}/g" web/index.html
+          grep -q "${GITHUB_SHA::8}" web/index.html
+
       # web/ 만 올린다. 저장소 전체를 서빙하지 않는다.
       - uses: actions/upload-pages-artifact@v5
         with:

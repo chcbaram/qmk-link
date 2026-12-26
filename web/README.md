@@ -236,6 +236,7 @@ Vial 은 정의를 **압축된 채로** 읽어가는데 브라우저에는 LZMA 
 | `tabs.js` | 탭 |
 | `firmware.js` | 펌웨어 탭 |
 | `picoboot.js` | BOOTSEL 의 RP2350 에 WebUSB 로 쓰기 (PICOBOOT) · UF2 풀기 |
+| `index.html` 의 스크립트 목록 | 주소에 판 번호를 붙여 옛 파일과 섞이지 않게 한다. **js 파일을 더하면 여기에도 더한다** |
 | `md.js` | 릴리스 노트용 작은 마크다운 |
 | `firmware/` | **생성물, 커밋 안 함.** `tools/gen_releases.py` 가 릴리스를 받아 둔다 |
 | `xz.js` | 압축하지 않는 `.xz` 를 만든다. **블록 헤더 크기 바이트는 `실제크기/4 - 1`** |
