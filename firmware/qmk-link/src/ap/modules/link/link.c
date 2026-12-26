@@ -97,6 +97,17 @@ void linkSetKeyboardReport(uint8_t instance, const uint8_t *p_report, uint8_t le
   linkMerge();
 }
 
+void linkSetUsage(uint8_t instance, uint8_t usage, bool is_down)
+{
+  uint16_t bit = 1U << (usage & 0x0F);
+
+  if (instance >= LINK_SOURCE_MAX) return;
+
+  if (is_down) src_matrix[instance][usage >> 4] |=  bit;
+  else         src_matrix[instance][usage >> 4] &= ~bit;
+  linkMerge();
+}
+
 uint32_t linkGetSetCount(void) { return set_count; }
 uint32_t linkGetKeyCount(void) { return key_count; }
 

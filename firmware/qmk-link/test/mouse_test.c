@@ -1,10 +1,11 @@
 /*
  * 마우스 시험 — 디스크립터를 풀고, 리포트를 받고, PC 로 나가는 데까지.
  *
- * ★ 펌웨어 소스 넷을 그대로 컴파일한다.
+ * ★ 펌웨어 소스 다섯을 그대로 컴파일한다.
  *     hid_mouse.c   디스크립터 · 리포트 해석
  *     usbh_hid.c    받는 쪽 (모드 전환 · 큐)
  *     link_mouse.c  모아서 넘기는 쪽
+ *     link.c        가상 매트릭스
  *     usbd_hid.c    PC 로 나가는 큐
  *
  * ★ 이상하게 움직이는 마우스를 만나면
@@ -17,6 +18,8 @@
 #include "usbh_hid.h"
 #include "usbd_hid.h"
 #include "link_mouse.h"
+#include "link.h"
+#include "qmk/qmk.h"
 
 static int fail_cnt = 0;
 #define CHECK(c) do { if (!(c)) { printf("  실패 %d행 : %s\n", __LINE__, #c); fail_cnt++; } } while (0)
@@ -116,7 +119,48 @@ void tud_task(void)      { now_us += 50; if (now_us % 1000 == 0) pc_ready = true
 
 const uint8_t *usbdHidGetReportDesc(uint8_t itf, uint16_t *p_len) { (void)itf; *p_len = 0; return NULL; }
 
-static void core0(void) { usbdHidUpdate(); linkMouseUpdate(); }
+//-- QMK 흉내. 매트릭스가 바뀌면 읽고, 마우스 버튼 자리면 리포트를 낸다
+static bool     is_qmk_on = false, is_pass = false;
+static bool     is_scan = true;                   // QMK 가 바빠 스캔을 못 하는 상황용
+static uint16_t keymap[256];
+static uint16_t row_pre[16];
+static uint8_t  mk_buttons = 0;
+static int      key_down[256], key_up[256];
+static uint32_t key_time[256], key_hold_min;
+
+bool     qmkIsOn(void)          { return is_qmk_on; }
+bool     qmkIsPassthrough(void) { return is_pass; }
+uint16_t qmkGetKeycode(uint8_t u) { return keymap[u]; }
+void     ledStatusKeyEvent(void) { }
+
+static void qmkScan(void)
+{
+  if (!is_qmk_on || is_pass || !is_scan || !linkIsChanged()) return;
+  for (int r=0; r<16; r++)
+  {
+    uint16_t diff = linkGetRow(r) ^ row_pre[r];
+    row_pre[r] = linkGetRow(r);
+    for (int c=0; c<16; c++)
+    {
+      uint8_t u = r*16 + c;
+      bool    d = linkGetRow(r) >> c & 1;
+      if (!(diff >> c & 1)) continue;
+      if (keymap[u] >= 0xD1 && keymap[u] <= 0xD8)
+      {
+        uint8_t bit = 1 << (keymap[u] - 0xD1);
+        mk_buttons = d ? mk_buttons | bit : mk_buttons & ~bit;
+        const uint8_t rp[10] = { HID_REPORT_ID_MOUSE, mk_buttons };
+        usbdHidSendExtra(rp, 10);
+        continue;
+      }
+      if (d) { key_down[u]++; key_time[u] = now_us; }
+      else   { key_up[u]++; if (now_us - key_time[u] < key_hold_min) key_hold_min = now_us - key_time[u]; }
+    }
+  }
+  linkClearChanged();
+}
+
+static void core0(void) { usbdHidUpdate(); linkMouseUpdate(); qmkScan(); }
 static void run(int ms)
 {
   for (int i=0; i<ms; i++) { now_us += 1000; pc_ready = !pc_suspend; usbhHidTask(); core0(); }
@@ -124,12 +168,40 @@ static void run(int ms)
 static void pcReset(void) { pc_cnt = 0; pc_x = pc_y = pc_v = 0; }
 static void boot(void)
 {
+  // 앞 시나리오가 누르고 있던 것을 다 뗀다. 뽑히면 떨어지는 것도 여기서 본다
+  for (int i=0; i<CFG_TUH_HID; i++) tuh_hid_umount_cb(1, i);
+  is_scan = true; pc_suspend = false;
+  run(20);
+  CHECK(mk_buttons == 0 && linkGetKeyCount() == 0);
+  linkInit();
+  memset(row_pre, 0, sizeof(row_pre)); memset(key_down, 0, sizeof(key_down)); memset(key_up, 0, sizeof(key_up));
+  for (int i=0; i<256; i++) keymap[i] = i;
+  key_hold_min = UINT32_MAX; is_scan = true;
   usbhHidInit();
   for (int i=0; i<CFG_TUH_HID; i++) tuh_hid_umount_cb(1, i);
   pc_suspend = false; set_ok = true; set_cnt = 0;
   run(20);
   pcReset();
 }
+// 그 버튼 상태로 움직인 거리. QMK 를 거치면 누름과 이동이 다른 리포트로 나간다
+static int32_t movedX(uint8_t buttons)
+{
+  int32_t sum = 0;
+  for (int i=0; i<pc_cnt; i++) if (pc_log[i].buttons == buttons) sum += pc_log[i].x;
+  return sum;
+}
+static bool isSeq(const uint8_t *p, int n)        // 버튼 상태가 이 순서로 바뀌었나
+{
+  int k = 0;
+  for (int i=0; i<pc_cnt; i++)
+  {
+    if (k > 0 && pc_log[i].buttons == p[k-1]) continue;
+    if (k >= n || pc_log[i].buttons != p[k]) return false;
+    k++;
+  }
+  return k == n;
+}
+#define SEQ(...) isSeq((const uint8_t[]){ __VA_ARGS__ }, sizeof((uint8_t[]){ __VA_ARGS__ }))
 static void rx(int i, const uint8_t *p, int n) { tuh_hid_report_received_cb(1, i, p, n); }
 #define RX(i, ...) do { const uint8_t d_[] = { __VA_ARGS__ }; rx(i, d_, sizeof(d_)); } while (0)
 
@@ -216,7 +288,7 @@ static void testSwitch(void)
 
   RX(0, 0x01, 3, 4);                       // 전환 전에는 boot 로 푼다
   run(5);
-  CHECK(pc_cnt == 1 && pc_log[0].buttons == 1 && pc_x == 3);
+  CHECK(SEQ(1) && pc_x == 3);
   RX(0, 0, 0, 0);
   run(5);
 
@@ -242,7 +314,7 @@ static void testSwitch(void)
   CHECK(set_cnt == 5);
   RX(0, 0x08, 0x2C,0x01, 0,0, 0);
   run(3);
-  CHECK(pc_cnt == 1 && pc_log[0].buttons == 8 && pc_x == 300);
+  CHECK(SEQ(8) && pc_x == 300);
 
   // 거절했고 boot 모양으로 계속 오는 장치
   boot();
@@ -250,7 +322,7 @@ static void testSwitch(void)
   for (int i=0; i<5; i++) { run(310); tuh_hid_set_protocol_complete_cb(1, 0, HID_PROTOCOL_BOOT); }
   RX(0, 0x01, 0xFE, 2);
   run(3);
-  CHECK(pc_log[0].buttons == 1 && pc_x == -2 && pc_y == 2);
+  CHECK(SEQ(1) && pc_x == -2 && pc_y == 2);
 }
 
 static void testFlow(void)
@@ -277,7 +349,7 @@ static void testFlow(void)
   }
   run(50);
   CHECK(pc_x == sx);
-  CHECK(pc_log[0].buttons == 1 && pc_log[pc_cnt-1].buttons == 0);
+  CHECK(SEQ(1, 0) && movedX(1) == 260*400);
   CHECK(usbhHidGetDropCount() == 0);
   {
     usbh_hid_report_t r;
@@ -292,10 +364,7 @@ static void testFlow(void)
   RX(0, 1, 5,0, 0,0, 0);
   RX(0, 0, 0,0, 0,0, 0);
   run(20);
-  CHECK(pc_cnt == 3);
-  CHECK(pc_log[0].buttons == 0 && pc_log[0].x == 20);
-  CHECK(pc_log[1].buttons == 1 && pc_log[1].x == 5);
-  CHECK(pc_log[2].buttons == 0 && pc_log[2].x == 0);
+  CHECK(SEQ(0, 1, 0) && pc_log[0].x == 20 && movedX(1) == 5 && pc_x == 25);
 
   printf("6. 누른 채 뽑으면 버튼이 떨어진다 · 두 대는 합쳐진다\n");
   boot();
@@ -321,13 +390,90 @@ static void testFlow(void)
   CHECK(pc_x == 0);
 }
 
+static void testMap(void)
+{
+  int n;
+
+  printf("8. 버튼을 다른 키로 · 빠른 클릭\n");
+  boot();
+  itf_protocol[0] = HID_ITF_PROTOCOL_NONE;
+  tuh_hid_mount_cb(1, 0, desc_16bit, sizeof(desc_16bit));
+  keymap[0xD4] = 0x04;                                  // 버튼 4 -> A
+  is_scan = false;                                      // QMK 가 바쁜 동안 누름 · 뗌이 다 온다
+  RX(0, 8, 0,0, 0,0, 0); RX(0, 0, 0,0, 0,0, 0);
+  run(5);
+  is_scan = true;
+  run(5);
+  CHECK(key_down[0xD4] == 1 && key_up[0xD4] == 1);
+  for (int i=0; i<pc_cnt; i++) CHECK(pc_log[i].buttons == 0);
+
+  printf("9. 키보드로 누른 마우스 버튼으로 끌기\n");
+  boot();
+  tuh_hid_mount_cb(1, 0, desc_16bit, sizeof(desc_16bit));
+  keymap[0x04] = 0xD1;                                  // 키보드 A -> 버튼 1
+  { const uint8_t k[8] = { 0,0,4 }; linkSetKeyboardReport(5, k, 8); }
+  run(3);
+  n = pc_cnt;
+  RX(0, 0, 9,0, 0,0, 0);
+  run(3);
+  CHECK(pc_cnt == n + 1 && pc_log[n].buttons == 1 && pc_log[n].x == 9);
+  { const uint8_t k[8] = { 0 }; linkSetKeyboardReport(5, k, 8); }
+  run(3);
+  CHECK(pc_log[pc_cnt-1].buttons == 0);
+
+  printf("10. 휠 — 그대로 · 방향 뒤집기 · 키로 바꾸기\n");
+  pcReset();
+  RX(0, 0, 0,0, 0,0, 100);
+  run(3);
+  CHECK(pc_v == 100 && key_down[0xD9] == 0);            // 칸 수가 그대로 간다
+  keymap[0xD9] = 0xDA; keymap[0xDA] = 0xD9;
+  RX(0, 0, 0,0, 0,0, 3);
+  run(3);
+  CHECK(pc_v == 97);
+  keymap[0xD9] = 0xA9; keymap[0xDA] = 0xAA;             // 볼륨
+  RX(0, 0, 0,0, 0,0, 1); RX(0, 0, 0,0, 0,0, 1); RX(0, 0, 0,0, 0,0, 1);
+  run(100);
+  CHECK(key_down[0xD9] == 3 && key_up[0xD9] == 3 && key_hold_min >= 8000);
+  CHECK(pc_v == 97);
+  for (int i=0; i<200; i++) RX(0, 0, 0,0, 0,0, 1);      // 무한 휠
+  run(20);
+  RX(0, 0, 0,0, 0,0, 0xFF);                             // 거꾸로 한 칸
+  run(300);
+  CHECK(key_down[0xD9] - 3 <= 9 && key_down[0xDA] == 1);
+  CHECK(key_down[0xD9] == key_up[0xD9] && key_down[0xDA] == key_up[0xDA]);
+
+  printf("11. 누른 채 패스스루를 켜고 끈다\n");
+  boot();
+  tuh_hid_mount_cb(1, 0, desc_16bit, sizeof(desc_16bit));
+  RX(0, 1, 0,0, 0,0, 0);
+  run(3);
+  is_pass = true;
+  run(3);
+  CHECK(linkGetKeyCount() == 0);
+  RX(0, 2, 4,0, 0,0, 0);
+  run(3);
+  CHECK(pc_log[pc_cnt-1].buttons == 2 && linkGetKeyCount() == 0);
+  RX(0, 0, 0,0, 0,0, 0);
+  run(3);
+  CHECK(pc_log[pc_cnt-1].buttons == 0);
+  is_pass = false;
+  mk_buttons = 0;
+  run(3);
+}
+
 int main(void)
 {
   usbdHidInit();
   testParse();
   testFuzz();
-  testSwitch();
-  testFlow();
+  for (int i=0; i<2; i++)
+  {
+    is_qmk_on = i;
+    printf(i ? "-- QMK 를 거칠 때\n" : "-- 바로 넘길 때 (패스스루)\n");
+    testSwitch();
+    testFlow();
+  }
+  testMap();
   printf(fail_cnt ? "마우스 시험 : 실패 %d\n" : "마우스 시험 : 모두 통과\n", fail_cnt);
   return fail_cnt != 0;
 }

@@ -12,6 +12,7 @@
 
 
 static uint8_t hid_led = 0;
+static uint8_t mouse_buttons = 0;
 
 
 
@@ -412,6 +413,8 @@ bool usbdHidSendExtra(const uint8_t *p_report, uint16_t len)
 
   if (len < 2) return false;
 
+  if (p_report[0] == HID_REPORT_ID_MOUSE) mouse_buttons = p_report[1];
+
   data_len = (uint8_t)(len - 1);
   if (data_len > EXTRA_DATA_MAX) data_len = EXTRA_DATA_MAX;
 
@@ -451,6 +454,11 @@ bool usbdHidSendExtra(const uint8_t *p_report, uint16_t len)
 uint8_t usbdHidGetProtocol(void)
 {
   return tud_hid_n_get_protocol(HID_ITF_KEYBOARD);
+}
+
+uint8_t usbdHidGetMouseButtons(void)
+{
+  return mouse_buttons;
 }
 
 static int8_t clampInt8(int16_t value)

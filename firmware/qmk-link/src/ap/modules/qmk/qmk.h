@@ -48,6 +48,9 @@ void    qmkProfileCopyTo(uint8_t profile);
 // 지금 켜진 레이어 중 가장 위. QMK 가 꺼져 있거나 패스스루면 0.
 uint8_t qmkGetLayer(void);
 
+// 그 자리(usage)에 지금 걸린 키코드. 켜진 레이어와 투명 키를 따져서 준다.
+uint16_t qmkGetKeycode(uint8_t usage);
+
 // 메인 루프에서 부른다. QMK 가 안 올라왔으면 아무것도 안 한다.
 void qmkUpdate(void);
 

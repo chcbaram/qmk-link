@@ -1,5 +1,6 @@
 #include "link_cmd.h"
 #include "link_kbd.h"
+#include "link_mouse.h"
 #include "link.h"
 #include "kbd_store.h"
 #include "link_cfg.h"
@@ -111,6 +112,12 @@ bool linkCmdHandle(uint8_t *p_data, uint8_t length, bool vial_locked)
           {
             if ((bits & (1U << c)) == 0) continue;
             if (i >= length) break;
+
+            /*
+             * ★ 마우스는 뺀다. 웹의 배열 마법사가 이 답으로 키를 배운다.
+             *   이 보드에 꽂은 마우스로 웹을 클릭하면 그 클릭을 키로 배워 버린다.
+             */
+            if (linkMouseIsUsage((uint8_t)((r << 4) | c))) continue;
 
             p_data[i++] = (uint8_t)((r << 4) | c);   /* 좌표가 곧 usage 다 */
             n++;

@@ -27,14 +27,18 @@
 //   리포트가 다른 쪽 키를 지운다 — 각 리포트는 "그 키보드의 전체 상태" 라
 //   그대로 덮어쓰면 남의 키가 사라진다.
 //
-//   CFG_TUH_HID 보다 하나 많다. 끝칸은 `key sim` 의 가상 키가 쓴다.
-#define LINK_SOURCE_MAX       13
+//   CFG_TUH_HID 보다 둘 많다. 하나는 마우스 휠(link_mouse.c)이,
+//   끝칸은 `key sim` 의 가상 키가 쓴다.
+#define LINK_SOURCE_MAX       14
 
 
 bool     linkInit(void);
 
 // boot keyboard 리포트 (8바이트) 를 반영한다. instance 마다 따로 기억한다.
 void     linkSetKeyboardReport(uint8_t instance, const uint8_t *p_report, uint8_t len);
+
+// 한 자리만 누르거나 뗀다. 마우스 버튼 · 휠이 쓴다.
+void     linkSetUsage(uint8_t instance, uint8_t usage, bool is_down);
 
 // 그 키보드가 빠졌을 때. 그 인스턴스의 키만 뗀다.
 void     linkClearInstance(uint8_t instance);

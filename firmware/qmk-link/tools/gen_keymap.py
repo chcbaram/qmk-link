@@ -73,6 +73,11 @@ def _usage_table():
         u["LNG%d" % (i + 1)] = 0x90 + i         # LNG1 ~ LNG9
     u.update(LCTL=0xE0, LSFT=0xE1, LALT=0xE2, LGUI=0xE3,
              RCTL=0xE4, RSFT=0xE5, RALT=0xE6, RGUI=0xE7)
+    # 마우스. HID usage 가 아니라 우리가 정한 자리다 (link_mouse.h).
+    # QMK 의 마우스 키코드와 값이 같아서 기본 키맵이 그대로 맞는다.
+    for i in range(8):
+        u["BTN%d" % (i + 1)] = 0xD1 + i         # BTN1 ~ BTN8
+    u.update(WH_U=0xD9, WH_D=0xDA, WH_L=0xDB, WH_R=0xDC)
     return u
 
 

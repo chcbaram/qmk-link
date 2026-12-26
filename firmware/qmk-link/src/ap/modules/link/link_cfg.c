@@ -1,5 +1,6 @@
 #include "link_cfg.h"
 #include "link.h"
+#include "link_mouse.h"
 #include "kbd_store.h"
 #include "flash.h"
 #include "cli.h"
@@ -271,6 +272,7 @@ static uint8_t capGetPressed(uint8_t *p_key)
       uint8_t usage = (uint8_t)((r << 4) | c);
 
       if ((bits & (1U << c)) == 0) continue;
+      if (linkMouseIsUsage(usage)) continue;  // 웹에서 [변경] 을 클릭한 마우스일 수 있다
       if (usage < 0x04) continue;             // 0x01~0x03 은 롤오버 같은 오류 코드다
 
       if (n < LINK_CFG_UNLOCK_MAX) p_key[n] = usage;

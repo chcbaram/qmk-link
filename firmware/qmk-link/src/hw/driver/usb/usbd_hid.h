@@ -145,6 +145,10 @@ bool usbdHidSendConsumer(uint16_t usage);
 // 마우스. buttons/x/y/wheel/pan
 bool usbdHidSendMouse(uint8_t buttons, int16_t x, int16_t y, int8_t wheel, int8_t pan);
 
+// 마지막으로 큐에 넣은 마우스 버튼. QMK 의 마우스키가 보낸 것도 들어 있다.
+// 이동 리포트에 이걸 실어야 끌기가 안 풀린다.
+uint8_t usbdHidGetMouseButtons(void);
+
 // 호스트가 보낸 LED 상태 (CapsLock 등). HID_KEYBOARD_LED_* 비트
 uint8_t usbdHidGetLed(void);
 

@@ -30,6 +30,7 @@
 #include "action.h"
 #include "action_util.h"
 #include "action_layer.h"
+#include "keymap_common.h"
 #include "keycode_config.h"
 #include "usb_device_state.h"
 #include "usbd_hid.h"
@@ -145,6 +146,13 @@ uint8_t qmkGetLayer(void)
   if (is_qmk_on != true || is_passthrough == true) return 0;
 
   return get_highest_layer(layer_state | default_layer_state);
+}
+
+uint16_t qmkGetKeycode(uint8_t usage)
+{
+  keypos_t key = { .col = usage & 0x0F, .row = usage >> 4 };
+
+  return keymap_key_to_keycode(layer_switch_get_layer(key), key);
 }
 
 bool qmkIsBusy(void)

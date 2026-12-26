@@ -31,9 +31,9 @@ $(BUILD)/hid_queue_sim: hid_queue_sim.c $(USB_DIR)/usbd_hid.c $(USB_DIR)/usbd_hi
 	  hid_queue_sim.c $(USB_DIR)/usbd_hid.c -o $@
 
 MOUSE_SRC := mouse_test.c $(USBH_DIR)/hid_mouse.c $(USBH_DIR)/usbh_hid.c \
-             $(LINK_DIR)/link_mouse.c $(USB_DIR)/usbd_hid.c
+             $(LINK_DIR)/link_mouse.c $(LINK_DIR)/link.c $(USB_DIR)/usbd_hid.c
 
-$(BUILD)/mouse_test: $(MOUSE_SRC) $(USBH_DIR)/hid_mouse.h $(USBH_DIR)/usbh_hid.h $(wildcard stub/*.h stub/pico/util/*.h)
+$(BUILD)/mouse_test: $(MOUSE_SRC) $(USBH_DIR)/hid_mouse.h $(USBH_DIR)/usbh_hid.h $(wildcard $(LINK_DIR)/*.h stub/*.h stub/qmk/*.h stub/pico/util/*.h)
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=all \
 	  -Istub -I$(HW_DIR) -I$(USB_DIR) -I$(USBH_DIR) -I$(LINK_DIR) $(MOUSE_SRC) -o $@
