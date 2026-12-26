@@ -629,7 +629,8 @@ async function poll() {
     if (currentTab() === 'layout' && !isLearning()) for (const u of cur) if (!prevPressed.has(u)) onKeyDown(u);
     prevPressed = cur;
 
-    if (cmdVer >= 10 && currentTab() === 'layout' && hasMouseRow()) await pollMouse();
+    if (mouseTest && (currentTab() !== 'layout' || !hasMouseRow())) setMouseTest(false);
+    if (cmdVer >= 10 && (mouseTestEnd || (currentTab() === 'layout' && hasMouseRow()))) await pollMouse();
 
     // ★ 키보드를 바꿔 꽂으면 스스로 따라간다.
     //
@@ -644,13 +645,39 @@ async function poll() {
 
 // 마우스 줄에서 지금 누른 버튼 · 굴린 휠 칸을 반짝인다. **보여 주기만 한다** —
 // 배열에는 아무것도 안 넣는다.
+//
+// ★ [마우스 확인] 을 켜면 보드가 클릭과 휠을 PC 로 안 보낸다. 안 그러면 "뒤로" 를
+//   확인하려고 누른 순간 페이지가 넘어간다. 커서는 그대로 움직인다.
+//   끄는 법은 넷이다 — 버튼 위에서 왼쪽 클릭 · Esc · 다른 탭 · 30초 동안 안 씀.
+//   ★ 왼쪽 클릭도 막혀 있으므로 브라우저의 click 이 안 온다. 보드가 알려 준 "왼쪽을
+//     눌렀다" 와 커서 자리를 맞춰 본다.
+const TEST_IDLE_MS = 30000;
+let mouseTest = false, mouseTestIdle = 0, mouseTestEnd = false;
+let pointer = { x: -1, y: -1 };
+document.addEventListener('mousemove', e => { pointer = { x: e.clientX, y: e.clientY }; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && mouseTest) setMouseTest(false); });
+
+function setMouseTest(on) {
+  if (on === mouseTest) return;
+  mouseTest = on;
+  mouseTestEnd = !on;                     // 다음 폴링 때 보드에 풀라고 한다
+  mouseTestIdle = Date.now() + TEST_IDLE_MS;
+  mousePrev = null;                       // 방금 이 버튼을 누른 클릭은 안 센다
+  render();
+  refreshUi();
+  log(on ? '확인 중 — 버튼과 휠을 하나씩 써 본다. 클릭과 휠은 PC 로 가지 않는다. 끝내려면 [확인 끝내기] 위에서 왼쪽을 누르거나 Esc.'
+         : '확인을 끝냈다. 마우스가 평소대로 동작한다.');
+}
+
 const HIT_MS = 250;
 let mousePrev = null;             // 직전의 누른 횟수 [버튼 8 + 휠 4]
 const mouseHitUntil = new Array(12).fill(0);
 
 async function pollMouse() {
   let r;
-  try { r = await send(CMD_MOUSE_STATE); } catch { return; }
+  const ctl = mouseTest ? 1 : mouseTestEnd ? 2 : 0;
+  try { r = await send(CMD_MOUSE_STATE, ctl); } catch { return; }
+  if (ctl === 2) mouseTestEnd = false;
 
   const count = r.slice(4, 16), now = Date.now();
 
@@ -658,6 +685,13 @@ async function pollMouse() {
     if (mousePrev && c !== mousePrev[i]) mouseHitUntil[i] = now + HIT_MS;
     if (i < 8 && (r[3] >> i & 1)) mouseHitUntil[i] = now + HIT_MS;     // 누르고 있는 동안
   });
+  if (mouseTest && mousePrev) {
+    const used = count.some((c, i) => c !== mousePrev[i]);
+    const onStop = document.elementFromPoint(pointer.x, pointer.y) === $('mouseTest');
+
+    if (used) mouseTestIdle = now + TEST_IDLE_MS;
+    if (now > mouseTestIdle || (count[0] !== mousePrev[0] && onStop)) { setMouseTest(false); return; }
+  }
   mousePrev = count;
 
   // 다시 그리지 않고 표시만 바꾼다. render() 를 부르면 누르던 칸이 바뀌어 클릭이 샌다
@@ -889,7 +923,8 @@ function render() {
   if (mouse.length) {
     const h = document.createElement('div');
     h.className = 'mouse-head';
-    h.textContent = '마우스 — 누르거나 굴리면 반짝인다';
+    h.textContent = mouseTest ? '마우스 — 확인 중. 클릭과 휠이 PC 로 안 간다'
+                              : '마우스 — [마우스 확인] 을 켜고 누르면 그 칸이 반짝인다';
     h.style.left = Math.min(...mouse.map(k => k.x)) * U + 'px';
     h.style.top = Math.min(...mouse.map(k => k.y)) * U - 19 + 'px';
     box.appendChild(h);
@@ -991,7 +1026,7 @@ function toggleMouseRow() {
   render();
   refreshUi();
   log(had ? '마우스 줄을 뺐다. 마우스는 그대로 동작하고, 앱에서 안 보일 뿐이다.'
-          : '마우스 줄을 넣었다. 버튼을 누르거나 휠을 굴리면 그 칸이 반짝인다. 보드에 저장하면 VIA / Vial 에서 버튼과 휠에 키를 넣을 수 있다.');
+          : '마우스 줄을 넣었다. 어느 버튼인지는 [마우스 확인] 으로 본다. 보드에 저장하면 VIA / Vial 에서 버튼과 휠에 키를 넣을 수 있다.');
 }
 
 // 잘못 배운 자리를 되돌린다. 커서는 그대로 둬서 바로 다시 누를 수 있게 한다.
@@ -1433,6 +1468,10 @@ function refreshUi() {
   }
 
   $('mouseRow').textContent = hasMouseRow() ? '마우스 줄 빼기' : '마우스 줄 넣기';
+  if (!device) mouseTest = mouseTestEnd = false;     // 보드는 1초 뒤 스스로 푼다
+  $('mouseTest').textContent = mouseTest ? '확인 끝내기' : '마우스 확인';
+  $('mouseTest').classList.toggle('primary', mouseTest);
+  $('mouseTest').style.display = device && cmdVer >= 10 && hasMouseRow() ? '' : 'none';
   $('assign').disabled = (cursor < 0 || cursor >= keys.length);
 
   const badge = $('editBadge');
@@ -1519,6 +1558,7 @@ $('skip').onclick = skip;
 $('clear').onclick = clearCur;
 $('clearAll').onclick = clearAll;
 $('mouseRow').onclick = toggleMouseRow;
+$('mouseTest').onclick = () => setMouseTest(!mouseTest);
 $('assign').onclick = manualAssign;
 $('manual').onkeydown = (e) => { if (e.key === 'Enter') manualAssign(); };
 $('editBadge').onclick = () => { if (!askDiscard('새로 만들기')) return; editSlot = -1; dirty = false; refreshUi(); log('고치던 SLOT 을 놓았다 — 이제 새로 만든다.'); };
