@@ -94,14 +94,16 @@ static void addInput(hid_mouse_layout_t *p_layout, const global_t *p_global,
 
       if (usage == USAGE_BUTTON_1)
       {
+        if (p_btn->size == 0) p_layout->button_all = 1;
         setField(p_btn, id, bit, 1);
       }
-      else if (p_btn->size > 0 && p_btn->size < 8 &&
+      else if (p_btn->size > 0 && p_layout->button_all < 32 &&
                p_btn->report_id == id &&
-               usage == USAGE_BUTTON_1 + p_btn->size &&
-               bit == (uint32_t)p_btn->offset + p_btn->size)
+               usage == USAGE_BUTTON_1 + p_layout->button_all &&
+               bit == (uint32_t)p_btn->offset + p_layout->button_all)
       {
-        p_btn->size++;                        // 바로 이어지는 버튼만 묶는다. 8개까지
+        p_layout->button_all++;               // 바로 이어지는 버튼만 묶는다
+        if (p_btn->size < 8) p_btn->size++;   // 쓰는 것은 8개까지
       }
       continue;
     }
@@ -303,6 +305,24 @@ bool hidMouseDecode(const hid_mouse_layout_t *p_layout, const uint8_t *p_data, u
   if (getSigned(p_data, len, id, &p_layout->pan,   &p_event->pan))   ret = true;
 
   return ret;
+}
+
+uint32_t hidMouseGetRawButtons(const hid_mouse_layout_t *p_layout, const uint8_t *p_data, uint8_t len)
+{
+  hid_mouse_field_t field = p_layout->button;
+  uint32_t          value = 0;
+
+  if (p_layout->is_valid != true || len == 0) return 0;
+
+  if (p_layout->x.report_id != 0)
+  {
+    if (p_data[0] != field.report_id) return 0;
+    p_data++;
+    len--;
+  }
+  field.size = p_layout->button_all;
+  getBits(p_data, len, &field, &value);
+  return value;
 }
 
 bool hidMouseDecodeBoot(const uint8_t *p_data, uint8_t len, hid_mouse_event_t *p_event)

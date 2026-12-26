@@ -36,6 +36,13 @@
                                  LINK_LED_NO_PC | LINK_LED_NO_KBD)
 
 
+#define LINK_CFG_DRAG_SPEED_MAX 9
+#define LINK_CFG_DRAG_SPEED_DEF 5
+#define LINK_DRAG_INVERT        (1<<0)      /* 방향을 뒤집는다 */
+#define LINK_DRAG_NO_PAN        (1<<1)      /* 세로로만 */
+#define LINK_DRAG_ALL           (LINK_DRAG_INVERT | LINK_DRAG_NO_PAN)
+
+
 // 색과 밝기를 따로 갖는 표시들. 레이어만 색이 여덟이라 layer_rgb 에 따로 있다.
 enum
 {
@@ -66,6 +73,10 @@ typedef struct __attribute__((packed))
   uint8_t has_item;
   uint8_t item_bright[LINK_ITEM_MAX];       /* 0~100. 전체 밝기(bright)에 곱한다 */
   uint8_t item_rgb[LINK_ITEM_RGB_MAX][3];   /* LINK_ITEM_KEY 부터 */
+
+  // 드래그 스크롤. 이 칸이 없던 기록은 0 이고, 0 이 기본값이다.
+  uint8_t drag_speed;                       /* 1~9. 0 = 기본(5) */
+  uint8_t drag_flag;                        /* LINK_DRAG_* */
 } link_cfg_t;
 
 typedef enum
@@ -91,12 +102,16 @@ bool linkCfgSetLed(uint8_t bright, uint8_t led_on, const uint8_t *p_layer_rgb);
 // p_bright : LINK_ITEM_MAX 개,  p_rgb : LINK_ITEM_RGB_MAX x 3
 bool linkCfgSetItem(const uint8_t *p_bright, const uint8_t *p_rgb);
 
+// 드래그 스크롤 (RAM). speed 는 1~9.
+bool    linkCfgSetDrag(uint8_t speed, uint8_t flag);
+uint8_t linkCfgGetDragSpeed(void);
+
 // 켜 둔 표시들 (LINK_LED_*).
 uint8_t linkCfgGetLedOn(void);
 
 bool linkCfgSave(void);
 void linkCfgRevert(void);          // 저장된 값으로 되돌린다
-void linkCfgDefaultLed(void);      // LED 설정만 기본값으로 (RAM)
+void linkCfgDefault(void);         // LED · 드래그 스크롤을 기본값으로 (RAM). 잠금 조합은 그대로
 bool linkCfgIsDirty(void);         // 저장 안 한 변경이 있다
 
 // ── 잠금 해제 조합 배우기 ──

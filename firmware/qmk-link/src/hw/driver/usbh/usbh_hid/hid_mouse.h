@@ -36,6 +36,7 @@ typedef struct
   bool              is_valid;     // X 와 Y 를 찾았나
   uint16_t          report_bits;  // X 가 든 리포트의 길이 (ID 바이트 제외)
   hid_mouse_field_t button;       // size = 버튼 개수
+  uint8_t           button_all;   // 장치가 선언한 이어진 버튼 수. 8을 넘을 수 있다 (진단용)
   hid_mouse_field_t x;
   hid_mouse_field_t y;
   hid_mouse_field_t wheel;
@@ -63,6 +64,9 @@ bool hidMouseParse(hid_mouse_layout_t *p_layout, const uint8_t *p_desc, uint16_t
 //   그 값을 그대로 둔다 — 0 으로 지우면 끌기가 풀린다.
 bool hidMouseDecode(const hid_mouse_layout_t *p_layout, const uint8_t *p_data, uint8_t len,
                     hid_mouse_event_t *p_event);
+
+// 버튼을 선언된 만큼 (32개까지) 꺼낸다. 우리가 안 쓰는 9번째부터도 보인다. 진단용.
+uint32_t hidMouseGetRawButtons(const hid_mouse_layout_t *p_layout, const uint8_t *p_data, uint8_t len);
 
 // boot 모드 리포트를 푼다. [0] 버튼 [1] X [2] Y [3] 휠(있으면)
 bool hidMouseDecodeBoot(const uint8_t *p_data, uint8_t len, hid_mouse_event_t *p_event);

@@ -84,6 +84,13 @@ def _usage_table():
 USAGE = _usage_table()
 NAME_OF = {v: k for k, v in USAGE.items()}
 
+# 우리 전용 키. 순서가 곧 키코드다 (QK_KB_0 부터) — link_mouse.h 의 LINK_KEY_*.
+# ★ web/app.js 의 CUSTOM_KEYCODES 와 같아야 한다. SLOT 의 정의는 웹이 만든다.
+CUSTOM_KEYCODES = [
+    {"name": "DRAG_SCROLL", "title": "Drag Scroll while held", "shortName": "Drag\nScroll"},
+    {"name": "DRAG_TOGGLE", "title": "Drag Scroll on / off", "shortName": "Drag\nToggle"},
+]
+
 
 def addr_of(name):
     """키 이름 -> VIA 범례 "row,col" """
@@ -227,6 +234,7 @@ def build(kle_doc, menus_doc, name):
         "vendorId": VID,
         "productId": PID,
         "matrix": {"rows": ROWS, "cols": COLS},
+        "customKeycodes": CUSTOM_KEYCODES,
         "layouts": {"keymap": out_rows},
     }
     if menus_doc and menus_doc.get("menus"):
@@ -250,6 +258,7 @@ def build_vial(via):
         "productId": via["productId"],
         "lighting":  "none",
         "matrix":    via["matrix"],
+        "customKeycodes": via["customKeycodes"],
         "layouts":   via["layouts"],
     }
     return vial

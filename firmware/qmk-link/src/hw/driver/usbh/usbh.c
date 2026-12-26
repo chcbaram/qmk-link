@@ -218,6 +218,9 @@ void cliCmd(cli_args_t *args)
       cliPrintf("  wheel   %3d  %8d  %6d\n", p_lay->wheel.report_id, p_lay->wheel.offset, p_lay->wheel.size);
       cliPrintf("  pan     %3d  %8d  %6d\n", p_lay->pan.report_id, p_lay->pan.offset, p_lay->pan.size);
 
+      // 8개 밖의 비트가 보이면 그 버튼은 오는데 우리가 안 쓰는 것이다
+      cliPrintf("  눌러 본 버튼 : 0x%08X  (선언 %d개, 쓰는 것 %d개)\n",
+                (unsigned)diag.button_seen, p_lay->button_all, p_lay->button.size);
       cliPrintf("  마지막 리포트 (%d) :", diag.raw_len);
       for (int k=0; k<diag.raw_len; k++) cliPrintf(" %02X", diag.raw[k]);
 
@@ -230,6 +233,19 @@ void cliCmd(cli_args_t *args)
       cliPrintf("\n");
     }
     if (cnt == 0) cliPrintf("마우스가 없다\n");
+
+    // 버튼을 키보드 신호로 보내는 마우스가 있다. 그건 여기에 남는다
+    for (int i=0; i<CFG_TUH_HID; i++)
+    {
+      uint8_t  raw[USBH_HID_REPORT_MAX];
+      uint32_t rx  = 0;
+      uint8_t  len = usbhHidGetLastReport(i, raw, &rx);
+
+      if (usbhHidGetInfo(i, &info) != true || info.is_connect != true || rx == 0) continue;
+      cliPrintf("[%d] 다른 신호 %d 번, 마지막 눌림 :", i, (int)rx);
+      for (int k=0; k<len; k++) cliPrintf(" %02X", raw[k]);
+      cliPrintf("\n");
+    }
     ret = true;
   }
 

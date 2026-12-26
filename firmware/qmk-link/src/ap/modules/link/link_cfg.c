@@ -102,6 +102,7 @@ static bool recIsValid(const cfg_rec_t *p_rec)
   if (p_rec->cfg.unlock_cnt > LINK_CFG_UNLOCK_MAX) return false;
   for (int i = 0; i < LINK_ITEM_MAX; i++)
     if (p_rec->cfg.item_bright[i] > LINK_CFG_BRIGHT_MAX) return false;
+  if (p_rec->cfg.drag_speed > LINK_CFG_DRAG_SPEED_MAX) return false;
 
   return true;
 }
@@ -220,6 +221,21 @@ bool linkCfgSetItem(const uint8_t *p_bright, const uint8_t *p_rgb)
   return true;
 }
 
+bool linkCfgSetDrag(uint8_t speed, uint8_t flag)
+{
+  if (speed < 1 || speed > LINK_CFG_DRAG_SPEED_MAX) return false;
+
+  // 기본값은 0 으로 적는다. 5 로 적으면 안 바꿨는데 "저장 안 함" 이 된다.
+  cfg.drag_speed = (speed == LINK_CFG_DRAG_SPEED_DEF) ? 0 : speed;
+  cfg.drag_flag  = flag & LINK_DRAG_ALL;
+  return true;
+}
+
+uint8_t linkCfgGetDragSpeed(void)
+{
+  return (cfg.drag_speed == 0) ? LINK_CFG_DRAG_SPEED_DEF : cfg.drag_speed;
+}
+
 uint8_t linkCfgGetLedOn(void)
 {
   uint8_t on = LINK_LED_ALL & ~LINK_LED_KEY & ~cfg.led_off;
@@ -242,11 +258,12 @@ void linkCfgRevert(void)
   cfg = cfg_saved;
 }
 
-void linkCfgDefaultLed(void)
+void linkCfgDefault(void)
 {
   linkCfgSetLed(cfg_default.bright, LINK_LED_ALL,
                 (const uint8_t *)cfg_default.layer_rgb);
   cfgSetDefaultItem(&cfg);
+  linkCfgSetDrag(LINK_CFG_DRAG_SPEED_DEF, 0);
 }
 
 bool linkCfgIsDirty(void)
@@ -405,6 +422,9 @@ void cliCmd(cli_args_t *args)
         cliPrintf("\n");
       }
     }
+    cliPrintf("drag      : 속도 %d%s%s\n", linkCfgGetDragSpeed(),
+              (cfg.drag_flag & LINK_DRAG_INVERT) ? ", 뒤집기" : "",
+              (cfg.drag_flag & LINK_DRAG_NO_PAN) ? ", 세로만" : "");
     cliPrintf("unlock    :");
     for (int i = 0; i < cfg.unlock_cnt; i++) cliPrintf(" 0x%02X", cfg.unlock_key[i]);
     cliPrintf("\n");

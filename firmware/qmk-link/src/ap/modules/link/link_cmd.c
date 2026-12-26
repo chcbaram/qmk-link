@@ -334,6 +334,23 @@ bool linkCmdHandle(uint8_t *p_data, uint8_t length, bool vial_locked)
       break;
     }
 
+    case LINK_CMD_DRAG_GET:
+    {
+      memset(&p_data[2], 0, length - 2);
+      p_data[3] = linkCfgGetDragSpeed();
+      p_data[4] = linkCfgGet()->drag_flag;
+      break;
+    }
+
+    case LINK_CMD_DRAG_SET:
+    {
+      bool ok = linkCfgSetDrag(p_data[3], p_data[4]);
+
+      memset(&p_data[2], 0, length - 2);
+      p_data[2] = ok ? LINK_RC_OK : LINK_RC_RANGE;
+      break;
+    }
+
     case LINK_CMD_CFG_CTRL:
     {
       uint8_t op = p_data[2];
@@ -342,7 +359,7 @@ bool linkCmdHandle(uint8_t *p_data, uint8_t length, bool vial_locked)
 
       if      (op == 0) p_data[2] = linkCfgSave() ? LINK_RC_OK : LINK_RC_FAIL;
       else if (op == 1) linkCfgRevert();
-      else if (op == 2) linkCfgDefaultLed();
+      else if (op == 2) linkCfgDefault();
       else              p_data[2] = LINK_RC_RANGE;
       break;
     }

@@ -50,6 +50,11 @@ static bool          mouse_is_busy[CFG_TUH_HID];   /* 답을 기다리는 중 */
 static uint32_t      mouse_req_time[CFG_TUH_HID];
 static uint32_t      mount_time = 0;
 
+// 마우스가 아닌 인터페이스의 진단. 뗌(전부 0)은 안 적는다 — 누른 것이 덮인다.
+static uint8_t  other_raw[CFG_TUH_HID][USBH_HID_REPORT_MAX];
+static uint8_t  other_len[CFG_TUH_HID];
+static uint32_t other_count[CFG_TUH_HID];
+
 static volatile uint32_t rx_count   = 0;
 static volatile uint32_t drop_count = 0;
 static bool is_init = false;
@@ -324,6 +329,15 @@ bool usbhHidGetMouseDiag(uint8_t index, usbh_mouse_diag_t *p_diag)
   return true;
 }
 
+uint8_t usbhHidGetLastReport(uint8_t index, uint8_t *p_data, uint32_t *p_count)
+{
+  if (index >= CFG_TUH_HID) return 0;
+
+  *p_count = other_count[index];
+  memcpy(p_data, other_raw[index], other_len[index]);
+  return other_len[index];
+}
+
 uint32_t usbhHidGetRxCount(void)
 {
   return rx_count;
@@ -341,6 +355,8 @@ uint32_t usbhHidGetDropCount(void)
 static void mouseClear(uint8_t instance)
 {
   memset(&mouse_diag[instance], 0, sizeof(usbh_mouse_diag_t));
+  other_len[instance]     = 0;
+  other_count[instance]   = 0;
   mouse_is_hold[instance] = false;
   mouse_buttons[instance] = 0;
   mouse_want[instance]    = 0;
@@ -407,6 +423,8 @@ static bool mouseReceive(uint8_t instance, const uint8_t *p_data, uint8_t len)
 
   ret = p_diag->is_report ? hidMouseDecode(&p_diag->layout, p_data, len, &event)
                           : hidMouseDecodeBoot(p_data, len, &event);
+
+  if (p_diag->is_report) p_diag->button_seen |= hidMouseGetRawButtons(&p_diag->layout, p_data, len);
 
   // 같은 인터페이스에 미디어키가 얹혀 오는 장치가 있다. 그건 남에게 넘긴다.
   if (ret != true) return false;
@@ -501,6 +519,19 @@ void tuh_hid_report_received_cb(uint8_t dev_addr, uint8_t instance,
     rx_count++;
     tuh_hid_receive_report(dev_addr, instance);
     return;
+  }
+
+  if (instance < CFG_TUH_HID)
+  {
+    other_count[instance]++;
+    // 첫 바이트는 리포트 ID 일 수 있어서 빼고 본다. 한 바이트짜리는 그대로 본다.
+    for (int i=(len > 1) ? 1 : 0; i<len; i++)
+    {
+      if (report[i] == 0) continue;
+      memcpy(other_raw[instance], report, len);
+      other_len[instance] = (uint8_t)len;
+      break;
+    }
   }
 
   item.dev_addr = dev_addr;

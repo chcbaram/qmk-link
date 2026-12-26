@@ -2,9 +2,11 @@
 
 #ifdef _USE_HW_USBH
 #include "link.h"
+#include "link_cfg.h"
 #include "led_status.h"
 #include "usbd_hid.h"
 #include "qmk/qmk.h"
+#include <stdlib.h>
 
 
 /*
@@ -63,6 +65,20 @@ static uint8_t  wheel_pend[WHEEL_DIR_MAX];
 static bool     wheel_is_down = false;
 static uint8_t  wheel_dir     = 0;
 static uint32_t wheel_time    = 0;
+
+
+/*
+ * 드래그 스크롤 — 몇 카운트를 움직이면 휠 한 칸인가. 속도 1 ~ 9.
+ *
+ * 1000 DPI 마우스를 1인치 움직이면 1000 카운트다. 가운데(5)가 25칸쯤 된다.
+ * 한 단계마다 약 1.4배라 두 단계면 두 배다.
+ */
+static const uint8_t drag_div[LINK_CFG_DRAG_SPEED_MAX] = { 160, 112, 80, 56, 40, 28, 20, 14, 10 };
+
+static bool     drag_hold   = false;
+static bool     drag_toggle = false;
+static int32_t  drag_x      = 0;            // 아직 한 칸이 안 된 나머지
+static int32_t  drag_y      = 0;
 
 
 // 한 리포트에 담길 만큼 떼어낸다. 나머지는 다음에 간다.
@@ -217,6 +233,85 @@ static void modeUpdate(void)
   cur_buttons   = 0;
   is_wait       = false;
   is_qmk        = next;
+  linkMouseDragClear();
+}
+
+void linkMouseDragClear(void)
+{
+  drag_hold   = false;
+  drag_toggle = false;
+}
+
+bool linkMouseIsDrag(void)
+{
+  return drag_hold || drag_toggle;
+}
+
+void linkMouseDragKey(uint8_t key, bool pressed)
+{
+  bool pre = linkMouseIsDrag();
+
+  // ★ 토글로 켜 둔 것은 "누르는 동안" 키로도 끌 수 있다. 토글 키를 넣은
+  //   레이어를 벗어나면 끌 길이 없어 커서가 안 움직이는 채로 남는다.
+  if (key == LINK_KEY_DRAG_HOLD)
+  {
+    drag_hold = pressed;
+    if (pressed) drag_toggle = false;
+  }
+  if (key == LINK_KEY_DRAG_TOGGLE && pressed) drag_toggle = !drag_toggle;
+
+  if (linkMouseIsDrag() != pre)
+  {
+    drag_x = 0;
+    drag_y = 0;
+  }
+}
+
+/*
+ * 이동을 휠로 바꾼다.
+ *
+ * ★ 한 축이 한 칸을 채우면 다른 축의 나머지를 버린다.
+ *   손으로 똑바로 내리기는 어렵다. 안 버리면 옆으로 조금씩 샌 것이 쌓여서
+ *   세로로만 굴리는데 화면이 가끔 옆으로 튄다.
+ */
+static void addDrag(int32_t x, int32_t y)
+{
+  const link_cfg_t *p_cfg = linkCfgGet();
+  int32_t           div   = drag_div[linkCfgGetDragSpeed() - 1];
+  int32_t           step_x;
+  int32_t           step_y;
+
+  if (p_cfg->drag_flag & LINK_DRAG_NO_PAN) x = 0;
+
+  drag_x += x;
+  drag_y += y;
+  step_x  = drag_x / div;
+  step_y  = drag_y / div;
+  if (step_x == 0 && step_y == 0) return;
+
+  if (abs(drag_y) >= abs(drag_x))
+  {
+    drag_y -= step_y * div;
+    drag_x  = 0;
+    step_x  = 0;
+  }
+  else
+  {
+    drag_x -= step_x * div;
+    drag_y  = 0;
+    step_y  = 0;
+  }
+
+  if (p_cfg->drag_flag & LINK_DRAG_INVERT)
+  {
+    step_x = -step_x;
+    step_y = -step_y;
+  }
+
+  // 아래로 움직이면 휠도 아래로. 휠은 위가 +, 이동은 아래가 + 다.
+  acc_wheel -= step_y;
+  acc_pan   += step_x;
+  is_dirty   = true;
 }
 
 static void readMouse(void)
@@ -229,9 +324,17 @@ static void readMouse(void)
 
     updateButtons(event.instance, event.buttons);
 
-    acc_x += event.x;
-    acc_y += event.y;
-    if (event.x != 0 || event.y != 0) is_dirty = true;
+    // 확인 모드에서는 커서가 움직여야 한다. 휠이 막혀 있기도 하다.
+    if (linkMouseIsDrag() == true && is_mute != true)
+    {
+      addDrag(event.x, event.y);
+    }
+    else if (event.x != 0 || event.y != 0)
+    {
+      acc_x += event.x;
+      acc_y += event.y;
+      is_dirty = true;
+    }
 
     addWheel(WHEEL_UP,     event.wheel);
     addWheel(WHEEL_DOWN,  -event.wheel);
@@ -302,6 +405,21 @@ void linkMouseUpdate(void)
 }
 
 #else
+
+void linkMouseDragKey(uint8_t key, bool pressed)
+{
+  (void)key;
+  (void)pressed;
+}
+
+void linkMouseDragClear(void)
+{
+}
+
+bool linkMouseIsDrag(void)
+{
+  return false;
+}
 
 void linkMouseMute(bool enable)
 {

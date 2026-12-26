@@ -19,6 +19,7 @@
 #include "usbd_hid.h"
 #include "link_mouse.h"
 #include "link.h"
+#include "link_cfg.h"
 #include "qmk/qmk.h"
 
 static int fail_cnt = 0;
@@ -93,7 +94,7 @@ bool tuh_hid_set_protocol(uint8_t d, uint8_t i, uint8_t p) { (void)d; (void)i; (
 static bool     pc_ready = true, pc_suspend = false;
 static int      pc_cnt;
 static struct { uint8_t buttons; int16_t x, y; int8_t v, h; } pc_log[4096];
-static int32_t  pc_x, pc_y, pc_v;
+static int32_t  pc_x, pc_y, pc_v, pc_h;
 
 bool tud_hid_n_ready(uint8_t itf) { (void)itf; return pc_ready; }
 bool tud_hid_n_report(uint8_t itf, uint8_t id, const void *p, uint16_t len)
@@ -105,7 +106,7 @@ bool tud_hid_n_report(uint8_t itf, uint8_t id, const void *p, uint16_t len)
   pc_log[pc_cnt].y = (int16_t)(d[5] | d[6] << 8);
   pc_log[pc_cnt].v = (int8_t)d[7];
   pc_log[pc_cnt].h = (int8_t)d[8];
-  pc_x += pc_log[pc_cnt].x; pc_y += pc_log[pc_cnt].y; pc_v += pc_log[pc_cnt].v;
+  pc_x += pc_log[pc_cnt].x; pc_y += pc_log[pc_cnt].y; pc_v += pc_log[pc_cnt].v; pc_h += pc_log[pc_cnt].h;
   pc_cnt++;
   pc_ready = false;
   return true;
@@ -133,6 +134,11 @@ bool     qmkIsPassthrough(void) { return is_pass; }
 uint16_t qmkGetKeycode(uint8_t u) { return keymap[u]; }
 void     ledStatusKeyEvent(void) { }
 
+static link_cfg_t cfg;
+static uint8_t    drag_speed = 5;
+const link_cfg_t *linkCfgGet(void)  { return &cfg; }
+uint8_t linkCfgGetDragSpeed(void)   { return drag_speed; }
+
 static void qmkScan(void)
 {
   if (!is_qmk_on || is_pass || !is_scan || !linkIsChanged()) return;
@@ -153,6 +159,7 @@ static void qmkScan(void)
         usbdHidSendExtra(rp, 10);
         continue;
       }
+      if (keymap[u] >= 0x7E00 && keymap[u] <= 0x7E01) { linkMouseDragKey(keymap[u] - 0x7E00, d); continue; }
       if (d) { key_down[u]++; key_time[u] = now_us; }
       else   { key_up[u]++; if (now_us - key_time[u] < key_hold_min) key_hold_min = now_us - key_time[u]; }
     }
@@ -165,7 +172,7 @@ static void run(int ms)
 {
   for (int i=0; i<ms; i++) { now_us += 1000; pc_ready = !pc_suspend; usbhHidTask(); core0(); }
 }
-static void pcReset(void) { pc_cnt = 0; pc_x = pc_y = pc_v = 0; }
+static void pcReset(void) { pc_cnt = 0; pc_x = pc_y = pc_v = pc_h = 0; }
 static void boot(void)
 {
   // 앞 시나리오가 누르고 있던 것을 다 뗀다. 뽑히면 떨어지는 것도 여기서 본다
@@ -222,6 +229,11 @@ static void testParse(void)
   CHECK(l.x.report_id == 2 && l.button.size == 8 && l.x.offset == 16 && l.x.size == 12 && l.y.offset == 28);
   CHECK(l.wheel.offset == 40 && l.pan.offset == 48);
   {
+    const uint8_t r[] = { 0x02, 0x01,0x82, 0,0,0, 0, 0 };   // 버튼 1 · 10 · 16
+    CHECK(l.button_all == 16 && hidMouseGetRawButtons(&l, r, sizeof(r)) == 0x8201);
+    CHECK(hidMouseDecode(&l, r, sizeof(r), &e) && e.buttons == 0x01);
+  }
+  {
     // 버튼 4+5, x = -1, y = 5, 휠 -1, 가로 +2
     const uint8_t r[] = { 0x02, 0x18,0x00, 0xFF,0x5F,0x00, 0xFF, 0x02 };
     CHECK(hidMouseDecode(&l, r, sizeof(r), &e));
@@ -272,6 +284,7 @@ static void testFuzz(void)
     for (int i=0; i<16; i++) r[i] = rand();
     hidMouseParse(&l, p, n);
     hidMouseDecode(&l, r, len, &e);
+    hidMouseGetRawButtons(&l, r, len);
     hidMouseIsMatch(&l, r, len);
     free(p);
   }
@@ -484,6 +497,50 @@ static void testMap(void)
     run(5);
     CHECK(SEQ(2, 0, 8, 0, 1) && pc_v == 1);
   }
+
+  printf("10c. 드래그 스크롤\n");
+  boot();
+  tuh_hid_mount_cb(1, 0, desc_16bit, sizeof(desc_16bit));
+  keymap[0xD4] = 0x7E00;                                // 버튼 4 = 누르는 동안
+  keymap[0xD5] = 0x7E01;                                // 버튼 5 = 켜고 끄기
+#define MOVE(b, x, y) RX(0, b, (x)&0xFF,((x)>>8)&0xFF, (y)&0xFF,((y)>>8)&0xFF, 0)
+  MOVE(0, 7, 0); MOVE(8, 0, 0);
+  for (int i=0; i<100; i++) { MOVE(8, 1, 4); run(1); }  // 400 아래, 옆으로 100 샘
+  run(5);
+  CHECK(pc_x == 7 && pc_y == 0 && pc_v == -10 && pc_h == 0 && SEQ(0));
+  for (int i=0; i<10; i++) MOVE(8, -40, 0);
+  run(5);
+  CHECK(pc_h == -10 && pc_v == -10);
+  MOVE(9, 0, -80);                                      // 스크롤 중에도 클릭은 된다
+  run(5);
+  CHECK(pc_v == -8 && SEQ(0, 1));
+  MOVE(0, 0, 0); MOVE(0, 5, 6); run(5);                 // 떼면 커서로 돌아온다
+  CHECK(pc_x == 12 && pc_y == 6 && pc_v == -8);
+
+  pcReset();
+  MOVE(16, 0, 0); MOVE(0, 0, 0); MOVE(0, 0, 400); run(5);
+  CHECK(pc_v == -10 && pc_y == 0 && linkMouseIsDrag());
+  cfg.drag_flag = LINK_DRAG_INVERT | LINK_DRAG_NO_PAN;
+  MOVE(0, 400, 0); MOVE(0, 0, 400); run(5);
+  CHECK(pc_v == 0 && pc_h == 0 && pc_x == 0);
+  cfg.drag_flag = 0;
+  drag_speed = 9; MOVE(0, 0, 30000); run(60);           // 한 리포트에 못 담는 양
+  CHECK(pc_v == -3000);
+  drag_speed = 5;
+  linkMouseMute(true); MOVE(0, 9, 0); run(3);           // 확인 모드에서는 커서가 움직인다
+  CHECK(pc_x == 9);
+  linkMouseMute(false);
+  MOVE(8, 0, 0); MOVE(0, 0, 0); run(5);                 // 누르는 키로도 토글이 풀린다
+  CHECK(linkMouseIsDrag() == false);
+  MOVE(16, 0, 0); MOVE(0, 0, 0); run(5);
+  CHECK(linkMouseIsDrag());
+  is_pass = true; run(2);                               // 패스스루로 가면 꺼진다
+  CHECK(linkMouseIsDrag() == false);
+  is_pass = false; run(2);
+  MOVE(8, 0, 0); run(3);
+  CHECK(linkMouseIsDrag());
+  tuh_hid_umount_cb(1, 0); run(5);                      // 누른 채 뽑아도 풀린다
+  CHECK(linkMouseIsDrag() == false);
 
   printf("11. 누른 채 패스스루를 켜고 끈다\n");
   boot();

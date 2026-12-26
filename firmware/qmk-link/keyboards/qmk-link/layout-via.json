@@ -6,6 +6,18 @@
     "rows": 16,
     "cols": 16
   },
+  "customKeycodes": [
+    {
+      "name": "DRAG_SCROLL",
+      "title": "Drag Scroll while held",
+      "shortName": "Drag\nScroll"
+    },
+    {
+      "name": "DRAG_TOGGLE",
+      "title": "Drag Scroll on / off",
+      "shortName": "Drag\nToggle"
+    }
+  ],
   "layouts": {
     "keymap": [
       [

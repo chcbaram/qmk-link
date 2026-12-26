@@ -47,6 +47,10 @@ typedef struct
   uint8_t  raw_len;
   uint8_t  raw[USBH_HID_REPORT_MAX];          // 마지막 원본 리포트
   uint32_t rx_count;
+
+  // ★ "안 먹는 버튼" 을 가려내는 자리. 디스크립터가 말한 버튼 필드를 32비트까지
+  //   그대로 모아 둔다 — 우리가 쓰는 8개 밖에서 오면 여기에만 남는다.
+  uint32_t button_seen;                       // 한 번이라도 1 이었던 비트
 } usbh_mouse_diag_t;
 
 
@@ -73,6 +77,10 @@ bool usbhHidGetReport(usbh_hid_report_t *p_report);
 
 // 마우스는 따로 꺼낸다. 이미 풀어 둔 값이다. core0 에서 부른다.
 bool usbhHidGetMouse(hid_mouse_event_t *p_event);
+
+// 마우스가 아닌 인터페이스가 마지막으로 보낸 "눌림" 리포트. 버튼을 키보드 신호로
+// 보내는 마우스가 있다. 없으면 0, 있으면 길이.
+uint8_t usbhHidGetLastReport(uint8_t index, uint8_t *p_data, uint32_t *p_count);
 bool usbhHidGetMouseDiag(uint8_t index, usbh_mouse_diag_t *p_diag);
 
 uint32_t usbhHidGetRxCount(void);

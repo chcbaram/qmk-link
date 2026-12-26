@@ -98,7 +98,9 @@
 //                           [12..15] 휠 위 · 아래 · 왼쪽 · 오른쪽 칸 수  ← 버전 10
 //                       횟수는 8비트로 돈다. 보여 주기용이다 — 키맵과 상관없이
 //                       마우스가 보낸 그대로다. PRESSED 에는 마우스를 안 넣는다
-//     0x0D CFG_CTRL    req [2] 0=저장 1=되돌리기 2=LED 기본값
+//     0x12 DRAG_GET     rsp [2]결과 [3]속도(1~9) [4]플래그 (LINK_DRAG_*)  ← 버전 11
+//     0x13 DRAG_SET     req [3][4] 위와 같은 자리. RAM 만 바뀐다
+//     0x0D CFG_CTRL    req [2] 0=저장 1=되돌리기 2=기본값 (LED · 드래그)
 //     0x0E CFG_UNLOCK  req [2] 0=보기 1=배우기 시작 2=취소
 //                      rsp [2]결과 [3]상태(link_cap_t) [4]진행% [5]개수 [6..9]usage
 //                      ★ 키 값을 받지 않는다. 사람이 눌러야 바뀐다 (link_cfg.h)
@@ -138,12 +140,14 @@
 #define LINK_CMD_ITEM_GET     0x0F
 #define LINK_CMD_ITEM_SET     0x10
 #define LINK_CMD_MOUSE_STATE  0x11
+#define LINK_CMD_DRAG_GET     0x12
+#define LINK_CMD_DRAG_SET     0x13
 
 #define LINK_RC_OK            0
 #define LINK_RC_FAIL          1
 #define LINK_RC_RANGE         2
 
-#define LINK_CMD_VERSION      10
+#define LINK_CMD_VERSION      11
 
 #define LINK_TREE_VIA         0
 #define LINK_TREE_VIAL        1

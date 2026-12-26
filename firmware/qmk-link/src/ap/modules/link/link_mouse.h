@@ -42,6 +42,20 @@ void linkMouseGetState(uint8_t *p_buttons, uint8_t *p_count);
 //   케이블이 빠져도 마우스가 먹통으로 남지 않는다.
 void linkMouseMute(bool enable);
 
+// ── 드래그 스크롤 ──
+//
+// 켜 있는 동안 마우스를 움직이면 커서 대신 휠이 돈다. 세로 · 가로 둘 다 된다.
+// 속도 · 방향은 보드 설정이다 (link_cfg.h).
+//
+// 키코드 둘로 켠다. VIA / Vial 정의의 customKeycodes 와 순서가 같아야 한다
+// (tools/gen_keymap.py, web/app.js 의 CUSTOM_KEYCODES).
+#define LINK_KEY_DRAG_HOLD        0       // QK_KB_0 : 누르는 동안
+#define LINK_KEY_DRAG_TOGGLE      1       // QK_KB_1 : 누를 때마다 켜고 끈다
+
+void linkMouseDragKey(uint8_t key, bool pressed);
+void linkMouseDragClear(void);            // 키맵이 바뀔 때. 뗌이 안 올 수 있다
+bool linkMouseIsDrag(void);
+
 void linkMouseUpdate(void);
 
 

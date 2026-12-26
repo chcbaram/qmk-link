@@ -13,7 +13,9 @@
  */
 
 #include "qmk.h"
+#include "quantum.h"
 #include "link.h"
+#include "link_mouse.h"
 #include "host.h"
 #include "eeprom.h"
 #include "eeconfig.h"
@@ -125,6 +127,7 @@ void qmkSetProfile(uint8_t profile)
   {
     clear_keyboard();
     layer_clear();
+    linkMouseDragClear();
   }
 
   eepromSetProfile(profile);
@@ -139,6 +142,28 @@ uint8_t qmkGetProfile(void)
 void qmkProfileCopyTo(uint8_t profile)
 {
   eepromProfileCopy(profile);
+}
+
+/*
+ * 우리 전용 키 (VIA / Vial 의 customKeycodes).
+ *
+ * 두 트리 모두 quantum.c 의 weak 를 덮는다. 매크로 · 탭홀드를 거친 뒤라
+ * LT 의 탭 자리에 넣어도 된다.
+ */
+bool process_record_kb(uint16_t keycode, keyrecord_t *record)
+{
+  if (process_record_user(keycode, record) != true) return false;
+
+  switch (keycode)
+  {
+    case QK_KB_0 + LINK_KEY_DRAG_HOLD:
+    case QK_KB_0 + LINK_KEY_DRAG_TOGGLE:
+      linkMouseDragKey((uint8_t)(keycode - QK_KB_0), record->event.pressed);
+      return false;
+
+    default:
+      return true;
+  }
 }
 
 uint8_t qmkGetLayer(void)
@@ -273,6 +298,7 @@ static void cliCmd(cli_args_t *args)
               usbdHidGetProtocol() ? "report - NKRO" : "boot - 6KRO");
     cliPrintf("nkro      : %d\n", keymap_config.nkro);
     cliPrintf("layer     : %d\n", qmkGetLayer());
+    cliPrintf("drag      : %d\n", linkMouseIsDrag());
     cliPrintf("link set  : %d 회, 지금 눌린 키 %d\n",
               linkGetSetCount(), linkGetKeyCount());
     cliPrintf("link rows : ");
