@@ -3,6 +3,7 @@ import { PRESETS } from './presets.js';
 import { xzStore, xzRead } from './xz.js';
 import { initBoardCfg, loadBoardCfg, closeBoardCfg, isLearning } from './board-cfg.js';
 import { initTabs, currentTab } from './tabs.js';
+import { initFirmware, setBoard } from './firmware.js';
 
 // ── qmk-link raw HID 명령 (firmware/.../link_cmd.h 와 같아야 한다) ──
 const VID = 0x0483;
@@ -17,6 +18,7 @@ const VID = 0x0483;
 //   PID_DEFAULT 는 담아 둔 SLOT 이 없을 때의 PID 다 (hw_def.h 의 HW_USB_PID 와 같아야 한다).
 //   0x5400~0x540F 는 저장된 레이아웃마다 바뀌는 PID 다.
 const PID_DEFAULT = 0x5306;
+const PID_OLD     = 0x5305;     // v1.1.0 까지의 기본 PID. 펌웨어 탭에서만 받아 준다
 const PID_LIST = [PID_DEFAULT];
 for (let i = 0; i < 16; i++) PID_LIST.push(0x5400 + i);
 const CMD_PREFIX  = 0xA0;
@@ -160,6 +162,7 @@ async function attach(dev) {
 
   await loadBoardCfg(cmdVer, firmware === 'vial');
   applyFirmware(locked !== 0);
+  setBoard({ fw: fwVer, tree: firmware, pid: device.productId });
 
   // ★ poll() 을 시작하기 **전에** 읽는다.
   //   send() 는 응답 대기가 하나뿐이라 폴링과 섞이면 서로 답을 가로챈다.
@@ -505,7 +508,7 @@ function showDev(tail) {
     `${(firmware || '').toUpperCase()} 펌웨어`
     + (fwVer ? ` ${fwVer}` : '')
     + ` (명령 v${cmdVer})`
-    + (old ? ` ★ 오래됐다 — v${CMD_VERSION_NEED} 가 필요하다. 다시 구우면 된다` : '')
+    + (old ? ` ★ 오래됐다 — v${CMD_VERSION_NEED} 가 필요하다. [펌웨어] 탭에서 올린다` : '')
     + (tail ? ` — ${tail}` : '');
   $('dev').className = old ? 'bad' : 'ok';
 }
@@ -539,6 +542,7 @@ async function disconnect() {
   $('dev').textContent = '연결 끊김 — VIA / Vial 을 써도 된다';
   $('dev').className = '';
   firmware = null;
+  setBoard(null);
   cmdVer = 0; fwVer = '';
   slots = null;
   hostVid = 0; hostPid = 0; hostName = '';
@@ -1290,6 +1294,24 @@ async function eraseSlot(slot) {
 //   다른 장치**다. 전에 허락받은 적이 있으면 getDevices() 로 조용히 다시
 //   잡히고, 처음 보는 PID 면 사용자가 [보드 연결] 을 한 번 눌러야 한다.
 //   (브라우저 규칙이라 우회할 방법이 없다)
+// 전에 허락한 보드가 떠 있으면 돌려준다.
+async function findBoard() {
+  return (await navigator.hid.getDevices()).find(d =>
+    d.vendorId === VID && PID_LIST.includes(d.productId) &&
+    d.collections.some(c => c.usagePage === 0xFF60));
+}
+
+// 펌웨어를 굽고 난 뒤 다시 잡는다. 못 잡으면 false — 사용자가 [보드 연결] 을 누른다.
+async function reattach() {
+  for (let i = 0; i < 20; i++) {
+    await sleep(500);
+    const found = await findBoard();
+    if (!found) continue;
+    try { await attach(found); return true; } catch { /* 아직 덜 떴다 */ }
+  }
+  return false;
+}
+
 async function afterSlotWrite(msg) {
   log(msg + ' 보드가 다시 열거되는 중…');
 
@@ -1299,9 +1321,7 @@ async function afterSlotWrite(msg) {
   await sleep(1200);                      // 끊고(250ms) 붙는(100ms) 시간 + 열거
   try { if (old && old.opened) await old.close(); } catch { /* 이미 사라졌다 */ }
 
-  const found = (await navigator.hid.getDevices()).find(d =>
-    d.vendorId === VID && PID_LIST.includes(d.productId) &&
-    d.collections.some(c => c.usagePage === 0xFF60));
+  const found = await findBoard();
 
   if (!found) {
     $('dev').textContent = '보드가 다시 열거됐다 — [보드 연결] 을 한 번 더 누른다';
@@ -1403,6 +1423,8 @@ initTabs();
 fillPresets();
 fillKeyNames();
 initBoardCfg({ call: sendReport, nameOf: (u) => NAME_OF[u] });
+initFirmware({ pids: [...PID_LIST, PID_OLD], isDirty: () => dirty, reattach,
+               disconnect: () => (device ? disconnect() : null) });
 refreshUi();
 $('loadFile').onclick = openFile;
 $('connect').onclick = connect;

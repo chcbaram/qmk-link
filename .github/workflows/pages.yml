@@ -38,6 +38,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 펌웨어 탭이 읽을 릴리스 사본 (web/firmware/ — 커밋하지 않는다)
+      - run: python3 web/tools/gen_releases.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
       # web/ 만 올린다. 저장소 전체를 서빙하지 않는다.
       - uses: actions/upload-pages-artifact@v3
         with:

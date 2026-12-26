@@ -32,3 +32,6 @@ firmware/firm-sdk/.picotool/
 
 # fetch_upstream.py 가 받아오는 QMK / Vial 원본 (5단계)
 firmware/firm-sdk/upstream/
+
+# 펌웨어 탭이 읽는 릴리스 사본 (web/tools/gen_releases.py)
+web/firmware/

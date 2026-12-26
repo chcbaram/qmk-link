@@ -1,0 +1,25 @@
+# 릴리스를 내거나 고치면 웹페이지를 다시 배포한다.
+#
+# 펌웨어 탭은 배포할 때 복사해 둔 릴리스를 읽는다 (web/tools/gen_releases.py).
+# 다시 배포하지 않으면 새 릴리스가 목록에 안 뜬다.
+#
+# ★ pages.yml 에 release 이벤트를 바로 달지 않는다.
+#   그러면 태그에서 도는데, github-pages 환경은 기본으로 main 의 배포만 받는다.
+#   main 에서 돌도록 손으로 돌리기(workflow_dispatch)를 대신 눌러 준다.
+
+name: release-pages
+
+on:
+  release:
+    types: [published, edited, deleted]
+
+permissions:
+  actions: write
+
+jobs:
+  redeploy:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh workflow run pages.yml --ref main --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

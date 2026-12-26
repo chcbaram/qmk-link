@@ -105,7 +105,21 @@
   .cfg .item input[type=range] { width:150px; }
   .cfg .item input[type=checkbox] { margin:0 6px 0 0; }
   .cfg .item.off > :not(:first-child) { opacity:.35; }
-  button:disabled { color:#b0b0b8; border-color:#e2e2e8; background:#f6f6f8; cursor:default; }
+  h3 { font-size:14px; margin:20px 0 6px; }
+  h3 a { font-weight:400; margin-left:8px; }
+  button.primary { background:#0a62c2; border-color:#0a62c2; color:#fff; }
+  button.primary:hover { background:#084f9e; }
+  #fwWarn > div { color:#8a5a00; margin-bottom:8px; }
+  #fwState { min-height:22px; margin:6px 0; }
+  #fwState.bad  { color:#b3261e; }
+  #fwState.good { color:#1e5c30; font-weight:600; }
+  #fwNotes { background:#fff; border:1px solid #e2e2e8; border-radius:6px; padding:4px 18px 12px; }
+  #fwNotes h4 { font-size:14px; margin:14px 0 4px; }
+  #fwNotes ul { margin:4px 0; padding-left:20px; }
+  #fwNotes pre { background:#eceef1; padding:8px 12px; border-radius:6px; overflow-x:auto; }
+  #fwNotes table { border-collapse:collapse; margin:8px 0; }
+  #fwNotes th, #fwNotes td { border:1px solid #e2e2e8; padding:4px 10px; text-align:left; }
+  button:disabled, button.primary:disabled { color:#b0b0b8; border-color:#e2e2e8; background:#f6f6f8; cursor:default; }
 </style>
 </head>
 <body>
@@ -289,6 +303,40 @@
 </div>
 
 <div id="panel-firmware" role="tabpanel" aria-labelledby="tab-firmware" hidden>
+  <div id="fwNow" class="note" style="margin-bottom:12px">배포된 펌웨어를 읽는 중…</div>
+  <div id="fwBody" style="display:none">
+    <div class="cfg">
+      <label for="fwSelect">버전</label>
+      <div><select id="fwSelect"></select></div>
+
+      <span>종류</span>
+      <div class="row">
+        <label><input type="radio" name="fwTree" value="via"> VIA <span class="note">usevia.app</span></label>
+        <label><input type="radio" name="fwTree" value="vial"> Vial <span class="note">vial.rocks · Vial 앱</span></label>
+      </div>
+
+      <span></span>
+      <div>
+        <div id="fwWarn" class="note"></div>
+        <div class="row">
+          <button id="fwGo" class="primary">업데이트</button>
+          <button id="fwAlready">이미 업데이트 모드다</button>
+          <progress id="fwBar" max="1" value="0" style="display:none"></progress>
+        </div>
+        <div id="fwState" role="status"></div>
+        <div class="note">키맵 · 담아 둔 배열 · 보드 설정은 지우지 않는다. 장치 선택 창이 두 번 뜬다
+          (시리얼 포트 → RP2350 Boot).</div>
+      </div>
+    </div>
+
+    <h3>변경사항 <a id="fwLink" class="note" target="_blank" rel="noopener">GitHub 에서 보기</a></h3>
+    <div id="fwNotes"></div>
+
+    <h3>여기서 안 되면</h3>
+    <div class="note"><b>Key1(BOOTSEL)을 누른 채</b> Type-C 를 꽂으면 <code>RP2350</code> 드라이브가 뜬다.
+      아래 파일을 받아 거기에 복사하면 끝이다.
+      <br><a id="fwDown" download></a></div>
+  </div>
 </div>
 
 <script type="module" src="./app.js"></script>

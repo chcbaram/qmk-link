@@ -95,7 +95,7 @@ export async function loadBoardCfg(version, isVial) {
   $('cfgBody').style.display = 'none';
 
   if (version < VERSION_MIN) {
-    $('cfgNote').textContent = `이 설정은 명령 v${VERSION_MIN} 이상 펌웨어에서 된다. 새 펌웨어를 구우면 나온다.`;
+    $('cfgNote').textContent = `이 설정은 명령 v${VERSION_MIN} 이상 펌웨어에서 된다. [펌웨어] 탭에서 올리면 나온다.`;
     $('cfgNote').style.display = '';
     return;
   }
