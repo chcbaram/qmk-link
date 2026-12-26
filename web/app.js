@@ -817,6 +817,9 @@ function fillPresets() {
     o.value = String(i); o.textContent = p.name;
     sel.appendChild(o);
   });
+  // 마우스만 꽂아 쓸 때. presets.js 는 QMK 에서 뽑은 생성물이라 여기서 더한다
+  sel.appendChild(new Option(`마우스 (${MOUSE_NAMES.length})`, 'mouse'));
+
   sel.onchange = () => {
     /*
      * ★ 첫 칸은 편집 중일 때 "원래 배열로" 가 된다.
@@ -829,6 +832,20 @@ function fillPresets() {
       if (editSlot >= 0 && slots && slots[editSlot] && slots[editSlot].used) {
         loadSlotForEdit(editSlot);
       }
+      return;
+    }
+
+    if (sel.value === 'mouse') {
+      // ★ 이름이 아니라 좌표로 넣는다. 마우스는 눌러서 배울 수 없어서
+      //   처음부터 배운 상태여야 한다 (toggleMouseRow 위의 주석). 0.5 는 제목 자리다
+      trustCoords = true;
+      $('kle').value = JSON.stringify([{ y: 0.5 },
+        ...MOUSE_NAMES.map(n => `${USAGE[n] >> 4},${USAGE[n] & 0x0F}`)]);
+      loadKle();
+      $('name').value = 'Mouse';
+      log('마우스 칸만 넣었다. 배울 것이 없다 — '
+        + (editSlot < 0 ? '위 2 에서 [SLOT 추가] 를 누르고 저장하면 된다.' : '바로 저장하면 된다.')
+        + ' 키보드도 같이 쓰면 키보드 프리셋을 고르고 [마우스 줄 넣기] 를 누른다.');
       return;
     }
 
