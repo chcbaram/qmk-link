@@ -134,7 +134,7 @@ CLI 로 보려면 `kbd`, 파일로 넣고 빼려면 [`tools/kbd_upload.py`](firm
 | **Vial** | [vial.rocks](https://vial.rocks) — **정의를 장치가 직접 내주므로 파일이 필요 없다** |
 
 Vial 은 편집 전에 **잠금 해제**가 필요하다 — **왼쪽 Shift + A 를 함께 5초 이상** 누른다.
-조합은 [웹페이지](https://chcbaram.github.io/qmk-link/)의 **보드 설정**에서 바꾼다.
+조합은 [웹페이지](https://chcbaram.github.io/qmk-link/)의 **보드 설정** 탭에서 바꾼다.
 
 ### 배열에 대해
 

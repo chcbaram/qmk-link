@@ -1,4 +1,13 @@
-# qmk-link 배열 마법사
+# qmk-link 설정 페이지
+
+| 탭 | |
+|---|---|
+| **배열** | KLE 로 그린 배열을 배우고 SLOT 에 담는다 |
+| **보드 설정** | LED · Vial 잠금 해제 조합 |
+
+연결은 탭 위에 하나다. 주소 뒤에 `#board` 처럼 붙이면 그 탭이 바로 열린다.
+
+## 배열 탭
 
 KLE 로 그린 배열의 각 자리에 **그 키가 실제로 보내는 HID usage** 를 채워
 `layout-via.json` / `layout-vial.json` / `layout-kle.json` 을 만든다.

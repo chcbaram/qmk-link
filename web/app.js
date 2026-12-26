@@ -2,6 +2,7 @@ import { USAGE, NAME_OF } from './usage-table.js';
 import { PRESETS } from './presets.js';
 import { xzStore, xzRead } from './xz.js';
 import { initBoardCfg, loadBoardCfg, closeBoardCfg, isLearning } from './board-cfg.js';
+import { initTabs, currentTab } from './tabs.js';
 
 // ── qmk-link raw HID 명령 (firmware/.../link_cmd.h 와 같아야 한다) ──
 const VID = 0x0483;
@@ -91,7 +92,7 @@ function applyFirmware(vialLocked) {
 
   $('fwNote').textContent = isVial
     ? 'Vial 펌웨어 — 보드에 저장만 하면 Vial 이 장치에서 바로 읽어간다. 파일은 보관용이다.'
-      + (vialLocked ? '  (Vial 잠금 상태 — 매크로 편집 등은 위 보드 설정에 적힌 조합을 5초 눌러 푼다. 키 읽기는 잠겨도 된다)' : '')
+      + (vialLocked ? '  (Vial 잠금 상태 — 매크로 편집 등은 [보드 설정] 탭에 적힌 조합을 5초 눌러 푼다. 키 읽기는 잠겨도 된다)' : '')
     : 'VIA 펌웨어 — 보드에 담은 뒤 layout-via.json 을 받아 VIA 의 Design 탭에 한 번 넣는다. '
       + '그 뒤로는 꽂는 대로 VIA 가 알아서 고른다.';
   $('fwNote').style.display = '';
@@ -619,8 +620,8 @@ async function poll() {
       : '(없음)';
 
     // 새로 눌린 것만 마법사에 먹인다
-    // (잠금 해제 조합을 배우는 중에 누른 것은 배열과 상관없다)
-    if (!isLearning()) for (const u of cur) if (!prevPressed.has(u)) onKeyDown(u);
+    // (다른 탭을 보고 있거나 잠금 해제 조합을 배우는 중에 누른 것은 배열과 상관없다)
+    if (currentTab() === 'layout' && !isLearning()) for (const u of cur) if (!prevPressed.has(u)) onKeyDown(u);
     prevPressed = cur;
 
     // ★ 키보드를 바꿔 꽂으면 스스로 따라간다.
@@ -1398,6 +1399,7 @@ function exportKle() {
   download(slug() + 'layout-kle.json', [meta, ...rows]);
 }
 
+initTabs();
 fillPresets();
 fillKeyNames();
 initBoardCfg({ call: sendReport, nameOf: (u) => NAME_OF[u] });
