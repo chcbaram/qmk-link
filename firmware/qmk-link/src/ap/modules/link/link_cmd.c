@@ -287,6 +287,9 @@ bool linkCmdHandle(uint8_t *p_data, uint8_t length, bool vial_locked)
 
     case LINK_CMD_MOUSE_STATE:
     {
+      if (p_data[2] == 1) linkMouseMute(true);
+      if (p_data[2] == 2) linkMouseMute(false);
+
       memset(&p_data[2], 0, length - 2);
       linkMouseGetState(&p_data[3], &p_data[4]);
       break;

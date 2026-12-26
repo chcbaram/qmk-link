@@ -51,7 +51,13 @@ static int32_t acc_y     = 0;
 static int32_t acc_wheel = 0;
 static int32_t acc_pan   = 0;
 
+#define MUTE_MS           1000
+
 static uint8_t  state_count[LINK_MOUSE_COUNT_MAX];
+static uint8_t  raw_buttons[CFG_TUH_HID];   // 마우스가 보낸 그대로. src_buttons 는 막고 난 것이다
+static uint8_t  mute_mask[CFG_TUH_HID];     // 막는 동안 눌러서, 뗄 때까지 안 내보낼 버튼
+static bool     is_mute   = false;
+static uint32_t mute_time = 0;
 
 static uint8_t  wheel_pend[WHEEL_DIR_MAX];
 static bool     wheel_is_down = false;
@@ -91,10 +97,6 @@ static void setButtons(uint8_t instance, uint8_t buttons)
   if (diff == 0) return;
 
   if (buttons & diff) ledStatusKeyEvent();
-  for (int i=0; i<8; i++)
-  {
-    if (buttons & diff & (1<<i)) state_count[i]++;
-  }
   if (is_dirty) sendStep();                 // 바뀌기 전 상태를 먼저 내보낸다
 
   src_buttons[instance] = buttons;
@@ -115,6 +117,29 @@ static void setButtons(uint8_t instance, uint8_t buttons)
   cur_buttons = next;
 }
 
+/*
+ * 마우스가 보낸 버튼을 기록하고, 막는 중이면 새로 누른 것을 걸러낸다.
+ *
+ * ★ 막는 동안 누른 버튼은 풀린 뒤에도 **뗄 때까지** 안 내보낸다.
+ *   안 그러면 풀리는 순간 누르고 있던 버튼이 새 클릭으로 들어간다.
+ * ★ 막기 전부터 누르던 버튼은 그대로 둔다. 뗌이 PC 로 가야 한다.
+ */
+static void updateButtons(uint8_t instance, uint8_t buttons)
+{
+  uint8_t down = buttons & ~raw_buttons[instance];
+
+  for (int i=0; i<8; i++)
+  {
+    if (down & (1<<i)) state_count[i]++;
+  }
+  raw_buttons[instance] = buttons;
+
+  mute_mask[instance] &= buttons;
+  if (is_mute) mute_mask[instance] |= down;
+
+  setButtons(instance, buttons & ~mute_mask[instance]);
+}
+
 // 휠 한 방향을 count 칸 굴렸다.
 static void addWheel(uint8_t dir, int32_t count)
 {
@@ -123,6 +148,7 @@ static void addWheel(uint8_t dir, int32_t count)
   if (count <= 0) return;
 
   state_count[8 + dir] += (uint8_t)count;
+  if (is_mute) return;
   if (is_qmk == true) keycode = qmkGetKeycode(LINK_USAGE_MOUSE_WHEEL + dir);
 
   // ★ 휠 -> 휠이면 키를 거치지 않는다. 칸 수가 그대로 가야 빠르게 굴려도
@@ -201,7 +227,7 @@ static void readMouse(void)
   {
     if (event.instance >= CFG_TUH_HID) continue;
 
-    setButtons(event.instance, event.buttons);
+    updateButtons(event.instance, event.buttons);
 
     acc_x += event.x;
     acc_y += event.y;
@@ -221,23 +247,32 @@ static void readMouse(void)
   {
     usbh_hid_info_t info;
 
-    if (src_buttons[i] == 0) continue;
+    if (raw_buttons[i] == 0 && src_buttons[i] == 0) continue;
     if (usbhHidGetInfo(i, &info) == true && info.is_connect == true) continue;
 
-    setButtons(i, 0);
+    updateButtons(i, 0);
   }
 }
 
 void linkMouseGetState(uint8_t *p_buttons, uint8_t *p_count)
 {
-  *p_buttons = cur_buttons;
+  *p_buttons = 0;
+  for (int i=0; i<CFG_TUH_HID; i++) *p_buttons |= raw_buttons[i];
   memcpy(p_count, state_count, sizeof(state_count));
+}
+
+void linkMouseMute(bool enable)
+{
+  is_mute   = enable;
+  mute_time = millis();
 }
 
 void linkMouseUpdate(void)
 {
   usbd_hid_kbd_stat_t   dev;
   usbd_hid_extra_stat_t extra;
+
+  if (is_mute && millis() - mute_time >= MUTE_MS) is_mute = false;
 
   modeUpdate();
 
@@ -267,6 +302,11 @@ void linkMouseUpdate(void)
 }
 
 #else
+
+void linkMouseMute(bool enable)
+{
+  (void)enable;
+}
 
 void linkMouseGetState(uint8_t *p_buttons, uint8_t *p_count)
 {

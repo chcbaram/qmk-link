@@ -452,6 +452,39 @@ static void testMap(void)
   CHECK(key_down[0xD9] - 3 <= 9 && key_down[0xDA] == 1);
   CHECK(key_down[0xD9] == key_up[0xD9] && key_down[0xDA] == key_up[0xDA]);
 
+  printf("10b. 확인 모드 — 클릭 · 휠만 막는다\n");
+  boot();
+  tuh_hid_mount_cb(1, 0, desc_16bit, sizeof(desc_16bit));
+  {
+    uint8_t b, c[LINK_MOUSE_COUNT_MAX], c2[LINK_MOUSE_COUNT_MAX];
+
+    RX(0, 2, 0,0, 0,0, 0);                              // 막기 전부터 누르던 버튼 2
+    run(3);
+    linkMouseGetState(&b, c);
+    linkMouseMute(true);
+    RX(0, 2|8, 5,0, 0,0, 3);
+    run(3);
+    linkMouseGetState(&b, c2);
+    CHECK(b == 10 && (uint8_t)(c2[3]-c[3]) == 1 && (uint8_t)(c2[8]-c[8]) == 3);
+    CHECK(movedX(2) == 5 && pc_v == 0 && SEQ(2));       // 이동만 간다
+    RX(0, 8, 0,0, 0,0, 0);
+    run(3);
+    CHECK(SEQ(2, 0));                                   // 누르던 것의 뗌은 간다
+    linkMouseMute(false);
+    RX(0, 8, 1,0, 0,0, 0);
+    run(3);
+    CHECK(SEQ(2, 0));                                   // 풀려도 계속 누르던 것은 안 간다
+    RX(0, 0, 0,0, 0,0, 0); RX(0, 8, 0,0, 0,0, 0);
+    run(5);
+    CHECK(SEQ(2, 0, 8));
+    RX(0, 0, 0,0, 0,0, 0);
+    linkMouseMute(true);
+    run(1100);                                          // 저절로 풀린다
+    RX(0, 1, 0,0, 0,0, 1);
+    run(5);
+    CHECK(SEQ(2, 0, 8, 0, 1) && pc_v == 1);
+  }
+
   printf("11. 누른 채 패스스루를 켜고 끈다\n");
   boot();
   tuh_hid_mount_cb(1, 0, desc_16bit, sizeof(desc_16bit));

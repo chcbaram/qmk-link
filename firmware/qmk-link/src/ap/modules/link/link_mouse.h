@@ -34,6 +34,14 @@ static inline bool linkMouseIsUsage(uint8_t usage)
 #define LINK_MOUSE_COUNT_MAX      12
 void linkMouseGetState(uint8_t *p_buttons, uint8_t *p_count);
 
+// 클릭과 휠을 PC 로 안 보낸다. 커서 이동과 위의 상태는 그대로다.
+//
+// ★ 웹에서 버튼을 확인하려고 누르면 그 기능이 동작해 버린다 — "뒤로" 를
+//   누르면 페이지가 넘어간다. 그동안만 막는다.
+// ★ 1초 뒤 저절로 풀린다. 웹이 계속 다시 불러야 이어진다. 페이지가 죽거나
+//   케이블이 빠져도 마우스가 먹통으로 남지 않는다.
+void linkMouseMute(bool enable);
+
 void linkMouseUpdate(void);
 
 
