@@ -97,6 +97,11 @@ python3 ../firm-sdk/tools/flash.py build-vial/src/qmk-link-vial.uf2
 USB 제품 이름이 `QMK-LINK VIA` / `QMK-LINK VIAL` 로 갈리므로
 지금 어느 펌웨어가 올라가 있는지 OS 에서 바로 보인다.
 
+### 웹에서 굽기
+
+빌드하지 않고 배포된 판을 쓰려면 [웹페이지의 **펌웨어** 탭](https://chcbaram.github.io/qmk-link/#firmware)에서
+버전을 골라 굽는다 (Chrome / Edge). 키맵과 설정은 그대로 남는다.
+
 ### 다운로드에 대해
 
 OS 별 picotool 바이너리가 필요 없다. `flash.py` 하나로 macOS / Windows / Linux 를 처리한다.

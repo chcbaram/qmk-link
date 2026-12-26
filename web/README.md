@@ -89,7 +89,7 @@ Received invalid protocol version from device
 - 키맵 · SLOT · 보드 설정 자리(`0x1A0000` 부터)는 안 건드린다. 그 자리까지 오는 파일은 거절한다
 - **첫 섹터를 맨 마지막에 쓴다.** 중간에 끊기면 부팅할 것이 없어서 저절로 업데이트 모드로 다시 뜬다
 - BOOTSEL 의 RP2350 은 전부 똑같이 보인다. 올라가 있던 것이 qmk-link 가 아니면 물어본다
-- **실기 확인 대기** — 아직 가짜 보드로만 돌려 봤다. Windows · Linux 도 미검증이다 (Linux 는 udev 규칙이 필요할 수 있다)
+- macOS 의 Chrome 으로 실제 보드에서 확인했다 (2026-12-26). Windows · Linux 는 미검증이다 (Linux 는 udev 규칙이 필요할 수 있다)
 
 릴리스 파일은 CORS 가 막혀 있어 브라우저가 GitHub 에서 직접 못 받는다. 그래서 배포할 때
 `tools/gen_releases.py` 가 `firmware/` 에 복사해 둔다. **로컬에서 이 탭을 보려면 한 번 돌린다.**
