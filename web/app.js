@@ -1009,12 +1009,18 @@ const isMouseUsage = (u) => u !== null && u >= USAGE.BTN1 && u <= USAGE.WH_R;
 const hasMouseRow  = () => keys.some(k => isMouseUsage(k.usage));
 
 function toggleMouseRow() {
+  const fresh = !keys.length && $('kle').value.trim() !== '';
+
   // 배열을 붙여넣고 [배열 읽기] 를 안 누른 채 누를 수 있다. 대신 읽어 준다.
-  if (!keys.length && $('kle').value.trim()) {
+  if (fresh) {
     trustCoords = true;
     loadKle();
     if (!keys.length) return;             // 못 읽었다. 이유는 loadKle() 이 적었다
   }
+
+  // 방금 읽은 배열에 마우스가 이미 있으면 그걸로 됐다. 또 빼면 안 된다
+  // (마우스만 담은 SLOT 을 열어 줄을 뺐다가 다시 넣을 때)
+  if (fresh && hasMouseRow()) { log('마우스 줄을 넣었다.'); return; }
 
   const had = hasMouseRow();
 
