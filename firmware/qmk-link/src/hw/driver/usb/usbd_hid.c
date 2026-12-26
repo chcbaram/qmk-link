@@ -453,18 +453,30 @@ uint8_t usbdHidGetProtocol(void)
   return tud_hid_n_get_protocol(HID_ITF_KEYBOARD);
 }
 
-bool usbdHidSendMouse(uint8_t buttons, int8_t x, int8_t y, int8_t wheel, int8_t pan)
+static int8_t clampInt8(int16_t value)
 {
-  uint8_t report[6];
+  if (value >  127) return  127;
+  if (value < -127) return -127;
+  return (int8_t)value;
+}
 
-  // QMK 의 report_mouse_t 와 같은 모양이다 — { report_id, buttons, x, y, v, h }.
+bool usbdHidSendMouse(uint8_t buttons, int16_t x, int16_t y, int8_t wheel, int8_t pan)
+{
+  uint8_t report[10];
+
+  // QMK 의 report_mouse_t (MOUSE_EXTENDED_REPORT) 와 같은 모양이다 —
+  //   { report_id, buttons, boot_x, boot_y, x(16), y(16), v, h }
   // 큐를 태워야 컨슈머 · NKRO 와 순서가 지켜지고 busy 에 버려지지 않는다.
   report[0] = HID_REPORT_ID_MOUSE;
   report[1] = buttons;
-  report[2] = (uint8_t)x;
-  report[3] = (uint8_t)y;
-  report[4] = (uint8_t)wheel;
-  report[5] = (uint8_t)pan;
+  report[2] = (uint8_t)clampInt8(x);
+  report[3] = (uint8_t)clampInt8(y);
+  report[4] = (uint8_t)((uint16_t)x & 0xFF);
+  report[5] = (uint8_t)((uint16_t)x >> 8);
+  report[6] = (uint8_t)((uint16_t)y & 0xFF);
+  report[7] = (uint8_t)((uint16_t)y >> 8);
+  report[8] = (uint8_t)wheel;
+  report[9] = (uint8_t)pan;
 
   return usbdHidSendExtra(report, sizeof(report));
 }

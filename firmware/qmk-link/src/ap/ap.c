@@ -12,6 +12,7 @@
 #include "led_status.h"
 #include "usbd_hid.h"
 #include "link_kbd.h"
+#include "link_mouse.h"
 #include "kbd_store.h"
 #include "link_cfg.h"
 #include "qmk/qmk.h"
@@ -79,6 +80,7 @@ void cliLoopIdle(void)
 #ifdef _USE_HW_USBH
   // USB-A 리포트를 꺼내 QMK / PC 로 보낸다 (link/link_kbd.c)
   linkKbdUpdate();
+  linkMouseUpdate();
 #endif
 
   // 잠금 해제 조합을 배우는 중이면 눌린 키를 지켜본다 (link/link_cfg.c)

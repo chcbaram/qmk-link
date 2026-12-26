@@ -27,8 +27,8 @@
 //   리포트가 다른 쪽 키를 지운다 — 각 리포트는 "그 키보드의 전체 상태" 라
 //   그대로 덮어쓰면 남의 키가 사라진다.
 //
-//   CFG_TUH_HID 이상이어야 한다.
-#define LINK_SOURCE_MAX       4
+//   CFG_TUH_HID 보다 하나 많다. 끝칸은 `key sim` 의 가상 키가 쓴다.
+#define LINK_SOURCE_MAX       13
 
 
 bool     linkInit(void);

@@ -143,6 +143,8 @@ set(QMK_DEFINES
   #   빠뜨리면 컴파일은 되는데 버튼 값이 리포트 ID 자리로 밀려 나가서
   #   마우스키가 통째로 안 먹는다 (v1.2.0 까지 그랬다).
   MOUSE_SHARED_EP
+  # X/Y 를 16비트로. usbd_desc.c 의 마우스 디스크립터와 짝이다.
+  MOUSE_EXTENDED_REPORT
   NKRO_ENABLE
   GRAVE_ESC_ENABLE
 

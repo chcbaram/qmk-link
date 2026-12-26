@@ -143,7 +143,7 @@ uint8_t usbdHidGetProtocol(void);
 bool usbdHidSendConsumer(uint16_t usage);
 
 // 마우스. buttons/x/y/wheel/pan
-bool usbdHidSendMouse(uint8_t buttons, int8_t x, int8_t y, int8_t wheel, int8_t pan);
+bool usbdHidSendMouse(uint8_t buttons, int16_t x, int16_t y, int8_t wheel, int8_t pan);
 
 // 호스트가 보낸 LED 상태 (CapsLock 등). HID_KEYBOARD_LED_* 비트
 uint8_t usbdHidGetLed(void);

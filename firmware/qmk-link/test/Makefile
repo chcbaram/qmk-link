@@ -14,7 +14,9 @@ HW_DIR  := $(SRC_DIR)/hw
 USB_DIR := $(HW_DIR)/driver/usb
 BUILD   := build
 
-TESTS   := hid_queue_sim
+TESTS   := hid_queue_sim mouse_test
+USBH_DIR := $(HW_DIR)/driver/usbh/usbh_hid
+LINK_DIR := $(SRC_DIR)/ap/modules/link
 
 .PHONY: all run clean rev
 all: run
@@ -27,6 +29,14 @@ $(BUILD)/hid_queue_sim: hid_queue_sim.c $(USB_DIR)/usbd_hid.c $(USB_DIR)/usbd_hi
 	$(CC) $(CFLAGS) -DSIM_NAME='"지금 소스"' \
 	  -Istub -I$(HW_DIR) -I$(USB_DIR) \
 	  hid_queue_sim.c $(USB_DIR)/usbd_hid.c -o $@
+
+MOUSE_SRC := mouse_test.c $(USBH_DIR)/hid_mouse.c $(USBH_DIR)/usbh_hid.c \
+             $(LINK_DIR)/link_mouse.c $(USB_DIR)/usbd_hid.c
+
+$(BUILD)/mouse_test: $(MOUSE_SRC) $(USBH_DIR)/hid_mouse.h $(USBH_DIR)/usbh_hid.h $(wildcard stub/*.h stub/pico/util/*.h)
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=all \
+	  -Istub -I$(HW_DIR) -I$(USB_DIR) -I$(USBH_DIR) -I$(LINK_DIR) $(MOUSE_SRC) -o $@
 
 # 옛 커밋의 usbd_hid 로 돌린다. 버그가 재현되는지 보는 용도다.
 #   make rev REV=269f452   -> 리포트 큐 넣기 전. 1~4 번이 실패해야 정상이다

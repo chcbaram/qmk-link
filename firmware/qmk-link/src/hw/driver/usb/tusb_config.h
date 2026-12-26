@@ -90,11 +90,17 @@
 // 허브를 켠다.
 // 키보드 안에 허브가 들어 있는 경우가 있다 (예: HHKB Lite 2 는 뒷면에 USB 포트가 있다).
 // 끄면 그런 키보드는 연결은 감지되지만 열거가 끝나지 않는다.
-#define CFG_TUH_HUB               1
-#define CFG_TUH_DEVICE_MAX        (3 * CFG_TUH_HUB + 1)
+//
+// 둘까지 받는다 — 외장 허브에 허브 내장 키보드를 꽂는 경우다.
+#define CFG_TUH_HUB               2
+#define CFG_TUH_DEVICE_MAX        6     // 허브는 빼고 센다
 
 // 키보드 하나가 인터페이스를 여러 개 낼 수 있다 (boot kbd + consumer 등).
-#define CFG_TUH_HID               4
+//
+// ★ 모자라면 넘친 장치가 조용히 안 붙는다.
+//   분리형 키보드 두 쪽(각 3) + 마우스(3) 면 벌써 9 다.
+//   늘리면 ap/modules/link/link.h 의 LINK_SOURCE_MAX 도 같이 늘린다.
+#define CFG_TUH_HID               12
 #define CFG_TUH_HID_EPIN_BUFSIZE  64
 #define CFG_TUH_HID_EPOUT_BUFSIZE 64
 
@@ -102,7 +108,9 @@
 #define CFG_TUH_MSC               0
 #define CFG_TUH_VENDOR            0
 
-#define CFG_TUH_ENUMERATION_BUFSIZE 256
+// ★ 리포트 디스크립터가 이보다 길면 TinyUSB 가 통째로 건너뛴다.
+//   그러면 버튼 4 · 5 와 휠 자리를 알 수 없다. 기능 많은 마우스는 256 을 넘는다.
+#define CFG_TUH_ENUMERATION_BUFSIZE 512
 
 #ifdef __cplusplus
  }

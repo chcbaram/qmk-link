@@ -71,6 +71,71 @@ void linkKbdApplySlot(void)
 
 #ifdef _USE_HW_USBH
 
+_Static_assert(LINK_SOURCE_MAX > CFG_TUH_HID, "LINK_SOURCE_MAX 를 늘려야 한다");
+
+// 낮을수록 먼저다. 2 면 키보드가 아니다.
+static uint8_t hostRank(uint8_t dev_addr)
+{
+  bool is_kbd   = false;
+  bool is_mouse = false;
+
+  for (int i=0; i<CFG_TUH_HID; i++)
+  {
+    usbh_hid_info_t info;
+
+    if (usbhHidGetInfo(i, &info) != true) continue;
+    if (info.is_connect != true || info.dev_addr != dev_addr) continue;
+
+    if (info.itf_protocol == HID_ITF_PROTOCOL_KEYBOARD) is_kbd   = true;
+    if (info.itf_protocol == HID_ITF_PROTOCOL_MOUSE)    is_mouse = true;
+  }
+
+  if (is_kbd == false) return 2;
+  return is_mouse ? 1 : 0;
+}
+
+/*
+ * ★ 매크로 버튼이 있는 마우스는 키보드 인터페이스도 낸다.
+ *
+ *   "키보드 인터페이스가 있으면 키보드" 로 보면 마우스가 먼저 열거됐을 때
+ *   마우스의 배열을 찾다가 기본 배열로 떨어진다. 그래서 순서를 둔다 —
+ *   키보드만 하는 장치 > 키보드와 마우스를 같이 하는 장치 > 나머지.
+ */
+bool linkKbdGetHost(uint8_t index, usbh_hid_info_t *p_info)
+{
+  uint8_t n = 0;
+
+  for (uint8_t rank=0; rank<3; rank++)
+  {
+    for (int i=0; i<CFG_TUH_HID; i++)
+    {
+      usbh_hid_info_t info;
+      bool            is_dup = false;
+
+      if (usbhHidGetInfo(i, &info) != true) continue;
+      if (info.is_connect != true) continue;
+      if (hostRank(info.dev_addr) != rank) continue;
+
+      // 한 장치가 인터페이스를 여럿 낸다. 처음 것만 센다.
+      for (int k=0; k<i; k++)
+      {
+        usbh_hid_info_t pre;
+
+        if (usbhHidGetInfo(k, &pre) != true) continue;
+        if (pre.is_connect && pre.dev_addr == info.dev_addr) is_dup = true;
+      }
+      if (is_dup) continue;
+
+      if (n++ == index)
+      {
+        *p_info = info;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 // USB-A 에서 올라온 리포트를 꺼내 PC 로 그대로 넘긴다.
 //
 // 05단계에서는 ap/modules/link 가 가상 매트릭스로 바꿔 QMK 에 넣는다.
@@ -121,22 +186,17 @@ void linkKbdUpdate(void)
     //   Vial 정의 서빙(port/vial_port.c)이 이 값을 본다.
     //   저장된 것이 없으면 -1 이 되고, 그러면 컴파일에 박힌 기본 배열을 쓴다.
     //
-    //   키보드 인터페이스를 고른다 — 같은 장치의 컨슈머 인터페이스도 같은
-    //   vid/pid 라 어느 쪽을 잡아도 값은 같지만, 없을 때 0 을 넘겨야 한다.
+    //   아무것도 없을 때는 0 을 넘겨야 한다.
     if (is_changed == true)
     {
       usbh_hid_info_t info;
       uint16_t        vid = 0;
       uint16_t        pid = 0;
 
-      for (int i=0; i<CFG_TUH_HID; i++)
+      if (linkKbdGetHost(0, &info) == true)
       {
-        if (usbhHidGetInfo(i, &info) != true) continue;
-        if (info.is_connect != true) continue;
-
         vid = info.vid;
         pid = info.pid;
-        if (info.itf_protocol == HID_ITF_PROTOCOL_KEYBOARD) break;
       }
 
       kbdStoreSelect(vid, pid, 0);
@@ -184,18 +244,10 @@ void linkKbdUpdate(void)
         }
         break;
 
-      case HID_ITF_PROTOCOL_MOUSE:
-        // boot mouse 리포트 : [0] 버튼 [1] X [2] Y [3] 휠
-        if (report.len >= 3)
-        {
-          usbdHidSendMouse(report.data[0],
-                           (int8_t)report.data[1],
-                           (int8_t)report.data[2],
-                           (report.len >= 4) ? (int8_t)report.data[3] : 0,
-                           0);
-        }
-        break;
+      // 마우스는 여기 오지 않는다. 큐가 따로다 (link_mouse.c)
 
+      // boot 마우스 인터페이스에 미디어키가 얹혀 오는 장치도 있다.
+      case HID_ITF_PROTOCOL_MOUSE:
       case HID_ITF_PROTOCOL_NONE:
         /*
          * ★ 미디어키 (볼륨 · 재생 · 뮤트).
@@ -217,7 +269,13 @@ void linkKbdUpdate(void)
           const uint8_t *p_val = report.data;
           uint8_t        len   = report.len;
 
-          if (report.report_id != 0 && len > 0) { p_val++; len--; }
+          if (report.report_id != 0 && len > 0)
+          {
+            // 한 인터페이스에 여러 리포트가 섞여 온다. 미디어키 것만 받는다.
+            if (p_val[0] != report.report_id) break;
+            p_val++;
+            len--;
+          }
 
           if (len >= 2)
           {
@@ -449,9 +507,10 @@ static void cliCmd(cli_args_t *args)
       if (usbhHidGetInfo(i, &info) != true) continue;
       if (usbhHidGetProduct(info.dev_addr, name, sizeof(name)) != true) name[0] = 0;
 
-      cliPrintf("  [%d] connect %d  addr %d  proto %d  %04X:%04X  %s  %s\n",
+      cliPrintf("  [%d] connect %d  addr %d  proto %d  %04X:%04X  %s  %s%s\n",
                 i, info.is_connect, info.dev_addr, info.itf_protocol,
                 info.vid, info.pid, name,
+                info.is_mouse ? "mouse " : "",
                 info.is_consumer ? "consumer(미디어키)" : "");
     }
     ret = true;

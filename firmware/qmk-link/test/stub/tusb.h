@@ -16,3 +16,26 @@ bool tud_suspended(void);
 void tud_task(void);
 
 const uint8_t *usbdHidGetReportDesc(uint8_t itf, uint16_t *p_len);
+
+//-- HOST 쪽 (mouse_test 가 쓴다)
+#define CFG_TUH_HID               12
+#define CFG_TUH_DEVICE_MAX        6
+#define HID_PROTOCOL_BOOT         0
+#define HID_PROTOCOL_REPORT       1
+#define HID_ITF_PROTOCOL_NONE     0
+#define HID_ITF_PROTOCOL_KEYBOARD 1
+#define HID_ITF_PROTOCOL_MOUSE    2
+#define HID_USAGE_PAGE_CONSUMER   0x0C
+#define XFER_RESULT_SUCCESS       0
+
+typedef struct { uint8_t daddr; int result; uintptr_t user_data; } tuh_xfer_t;
+typedef struct { uint8_t report_id; uint8_t usage; uint16_t usage_page; } tuh_hid_report_info_t;
+
+bool tuh_descriptor_get_product_string(uint8_t daddr, uint16_t lang, void *p_buf, uint16_t len,
+                                       void (*cb)(tuh_xfer_t *), uintptr_t user);
+uint8_t tuh_hid_interface_protocol(uint8_t daddr, uint8_t idx);
+bool tuh_vid_pid_get(uint8_t daddr, uint16_t *p_vid, uint16_t *p_pid);
+uint8_t tuh_hid_parse_report_descriptor(tuh_hid_report_info_t *p_info, uint8_t cnt, const uint8_t *p_desc, uint16_t len);
+bool tuh_hid_receive_report(uint8_t daddr, uint8_t idx);
+bool tuh_hid_set_protocol(uint8_t daddr, uint8_t idx, uint8_t protocol);
+uint32_t time_us_32(void);

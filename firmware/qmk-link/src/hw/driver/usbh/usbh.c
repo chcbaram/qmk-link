@@ -157,7 +157,7 @@ void cliCmd(cli_args_t *args)
       {
         const char *p_str = "none";
         if (info.itf_protocol == HID_ITF_PROTOCOL_KEYBOARD) p_str = "keyboard";
-        if (info.itf_protocol == HID_ITF_PROTOCOL_MOUSE)    p_str = "mouse";
+        if (info.is_mouse)                                  p_str = "mouse";
 
         cliPrintf("  [%d] addr %d  %04X:%04X  %s\n",
                   i, info.dev_addr, info.vid, info.pid, p_str);
@@ -191,9 +191,52 @@ void cliCmd(cli_args_t *args)
     ret = true;
   }
 
+  /*
+   * 마우스를 어떻게 알아들었는지 본다. 이상하게 움직이는 마우스가 있으면
+   * 이 출력을 통째로 받아 test/mouse_test.c 에 넣으면 보드 없이 재현된다.
+   */
+  if (args->argc == 1 && args->isStr(0, "mouse"))
+  {
+    static usbh_mouse_diag_t diag;           // 600바이트라 스택에 안 둔다
+    usbh_hid_info_t          info;
+    int                      cnt = 0;
+
+    for (int i=0; i<CFG_TUH_HID; i++)
+    {
+      const hid_mouse_layout_t *p_lay = &diag.layout;
+
+      if (usbhHidGetInfo(i, &info) != true) continue;
+      if (usbhHidGetMouseDiag(i, &diag) != true) continue;
+      cnt++;
+
+      cliPrintf("[%d] %04X:%04X  %s 모드  받음 %d\n", i, info.vid, info.pid,
+                diag.is_report ? "report" : "boot", diag.rx_count);
+      cliPrintf("  항목     ID  비트위치  비트수\n");
+      cliPrintf("  button  %3d  %8d  %6d\n", p_lay->button.report_id, p_lay->button.offset, p_lay->button.size);
+      cliPrintf("  x       %3d  %8d  %6d\n", p_lay->x.report_id, p_lay->x.offset, p_lay->x.size);
+      cliPrintf("  y       %3d  %8d  %6d\n", p_lay->y.report_id, p_lay->y.offset, p_lay->y.size);
+      cliPrintf("  wheel   %3d  %8d  %6d\n", p_lay->wheel.report_id, p_lay->wheel.offset, p_lay->wheel.size);
+      cliPrintf("  pan     %3d  %8d  %6d\n", p_lay->pan.report_id, p_lay->pan.offset, p_lay->pan.size);
+
+      cliPrintf("  마지막 리포트 (%d) :", diag.raw_len);
+      for (int k=0; k<diag.raw_len; k++) cliPrintf(" %02X", diag.raw[k]);
+
+      cliPrintf("\n  디스크립터 (%d) :", diag.desc_len);
+      for (int k=0; k<diag.desc_len && k<USBH_HID_DESC_MAX; k++)
+      {
+        if (k % 16 == 0) cliPrintf("\n   ");
+        cliPrintf(" %02X", diag.desc[k]);
+      }
+      cliPrintf("\n");
+    }
+    if (cnt == 0) cliPrintf("마우스가 없다\n");
+    ret = true;
+  }
+
   if (ret == false)
   {
     cliPrintf("usbh info\n");
+    cliPrintf("usbh mouse\n");
     cliPrintf("usbh dump\n");
   }
 }

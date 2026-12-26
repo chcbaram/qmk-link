@@ -150,6 +150,8 @@
 #define      HW_USBH_ALARM_NUM      2      // SDK 기본 알람풀(3번)과 겹치지 않게
 #define      USBH_HID_REPORT_MAX    64
 #define      USBH_HID_QUEUE_MAX     32
+#define      USBH_HID_DESC_MAX      512    // CFG_TUH_ENUMERATION_BUFSIZE 와 같다
+#define      USBH_MOUSE_QUEUE_MAX   32
 
 //-- LED
 //

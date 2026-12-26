@@ -10,6 +10,46 @@ static queue_t report_queue;
 
 static usbh_hid_info_t hid_info[CFG_TUH_HID];
 
+/*
+ * 마우스는 큐가 따로다.
+ *
+ * ★ 키보드와 같은 큐를 쓰면 안 된다.
+ *
+ *   1000Hz 마우스는 1ms 마다 리포트를 낸다. core0 이 플래시를 쓰느라 잠깐만
+ *   멈춰도 큐가 이동 리포트로 가득 차고, 그때 온 키보드의 "뗌" 이 버려진다.
+ *   그러면 PC 에 키가 눌린 채 남는다.
+ *
+ * ★ 꽉 차도 버리지 않고 합친다.
+ *
+ *   이동은 더하면 되고 버튼은 마지막 상태만 맞으면 된다. 합쳐 둔 것은
+ *   자리가 나는 대로 usbhHidTask() 가 넣는다.
+ */
+static queue_t           mouse_queue;
+static hid_mouse_event_t mouse_hold[CFG_TUH_HID];
+static bool              mouse_is_hold[CFG_TUH_HID];
+static uint8_t           mouse_buttons[CFG_TUH_HID];
+
+static usbh_mouse_diag_t mouse_diag[CFG_TUH_HID];
+
+/*
+ * boot 마우스를 report 모드로 바꾼다.
+ *
+ * ★ mount 콜백에서 바로 못 한다. 이름 요청과 같은 이유다 (아래 ★ 주석) —
+ *   열거가 끝나는 길목이라 컨트롤 슬롯이 하나뿐인 usbh 가 바쁘다.
+ *   허브에서는 다음 장치 열거가 바로 이어지므로, 붙는 일이 잠잠해지고 나서 한다.
+ *
+ * ★ 키보드는 boot 모드 그대로 둔다. 그쪽은 8바이트 boot 리포트를 전제로 한다.
+ */
+#define MOUSE_SWITCH_QUIET_US   300000
+#define MOUSE_SWITCH_RETRY_US   50000
+#define MOUSE_SWITCH_RETRY_MAX  5
+#define MOUSE_SWITCH_TIMEOUT_US 500000   /* 답이 영영 안 와도 마우스가 멎으면 안 된다 */
+
+static uint8_t       mouse_want[CFG_TUH_HID];      /* 남은 전환 시도 횟수 */
+static bool          mouse_is_busy[CFG_TUH_HID];   /* 답을 기다리는 중 */
+static uint32_t      mouse_req_time[CFG_TUH_HID];
+static uint32_t      mount_time = 0;
+
 static volatile uint32_t rx_count   = 0;
 static volatile uint32_t drop_count = 0;
 static bool is_init = false;
@@ -90,10 +130,96 @@ static void productRequest(uint8_t daddr)
   product_want[daddr] = PRODUCT_RETRY_MAX;      /* 던지는 것은 usbhHidTask() 다 */
 }
 
+static void mouseFlush(uint8_t instance)
+{
+  if (mouse_is_hold[instance] != true) return;
+
+  if (queue_try_add(&mouse_queue, &mouse_hold[instance]) == true)
+  {
+    mouse_is_hold[instance] = false;
+  }
+}
+
+static void mousePush(const hid_mouse_event_t *p_event)
+{
+  uint8_t            i      = p_event->instance;
+  hid_mouse_event_t *p_hold = &mouse_hold[i];
+
+  mouseFlush(i);
+
+  if (mouse_is_hold[i] != true)
+  {
+    if (queue_try_add(&mouse_queue, p_event) == true) return;
+
+    *p_hold          = *p_event;
+    mouse_is_hold[i] = true;
+    return;
+  }
+
+  p_hold->buttons = p_event->buttons;
+  p_hold->x       = hidMouseAdd(p_hold->x,     p_event->x);
+  p_hold->y       = hidMouseAdd(p_hold->y,     p_event->y);
+  p_hold->wheel   = hidMouseAdd(p_hold->wheel, p_event->wheel);
+  p_hold->pan     = hidMouseAdd(p_hold->pan,   p_event->pan);
+}
+
+static void mouseSwitchTask(void)
+{
+  static uint32_t pre_time = 0;
+  uint32_t        now      = time_us_32();
+
+  for (uint8_t i=0; i<CFG_TUH_HID; i++)
+  {
+    if (mouse_is_busy[i] && (now - mouse_req_time[i]) >= MOUSE_SWITCH_TIMEOUT_US)
+    {
+      mouse_is_busy[i] = false;
+    }
+  }
+
+  if ((now - mount_time) < MOUSE_SWITCH_QUIET_US) return;
+  if ((now - pre_time)   < MOUSE_SWITCH_RETRY_US) return;
+  pre_time = now;
+
+  for (uint8_t i=0; i<CFG_TUH_HID; i++)
+  {
+    if (mouse_want[i] == 0 || mouse_is_busy[i]) continue;
+
+    // 답이 요청 함수 안에서 바로 올 수도 있으니 먼저 세운다.
+    mouse_is_busy[i]  = true;
+    mouse_req_time[i] = now;
+    if (tuh_hid_set_protocol(hid_info[i].dev_addr, i, HID_PROTOCOL_REPORT) == true)
+    {
+      mouse_want[i]--;
+    }
+    else
+    {
+      mouse_is_busy[i] = false;              /* 컨트롤이 바쁘다. 다음 차례에 */
+    }
+    return;
+  }
+}
+
+void tuh_hid_set_protocol_complete_cb(uint8_t dev_addr, uint8_t instance, uint8_t protocol)
+{
+  (void)dev_addr;
+
+  if (instance >= CFG_TUH_HID) return;
+
+  mouse_is_busy[instance] = false;
+  if (protocol == HID_PROTOCOL_REPORT)
+  {
+    mouse_want[instance]           = 0;
+    mouse_diag[instance].is_report = true;
+  }
+}
+
 // core1 의 tuh_task() 뒤에서 부른다 (위 ★ 주석 참고).
 void usbhHidTask(void)
 {
   static uint32_t pre_time = 0;
+
+  for (uint8_t i=0; i<CFG_TUH_HID; i++) mouseFlush(i);
+  mouseSwitchTask();
 
   if (product_busy == true) return;
   if ((time_us_32() - pre_time) < PRODUCT_RETRY_US) return;
@@ -142,7 +268,15 @@ bool usbhHidInit(void)
   memset(product_str, 0, sizeof(product_str));
   memset(product_want, 0, sizeof(product_want));
 
+  memset(mouse_hold, 0, sizeof(mouse_hold));
+  memset(mouse_is_hold, 0, sizeof(mouse_is_hold));
+  memset(mouse_buttons, 0, sizeof(mouse_buttons));
+  memset(mouse_diag, 0, sizeof(mouse_diag));
+  memset(mouse_want, 0, sizeof(mouse_want));
+  memset(mouse_is_busy, 0, sizeof(mouse_is_busy));
+
   queue_init(&report_queue, sizeof(usbh_hid_report_t), USBH_HID_QUEUE_MAX);
+  queue_init(&mouse_queue, sizeof(hid_mouse_event_t), USBH_MOUSE_QUEUE_MAX);
 
   is_init = true;
   return true;
@@ -172,6 +306,24 @@ bool usbhHidGetReport(usbh_hid_report_t *p_report)
   return queue_try_remove(&report_queue, p_report);
 }
 
+bool usbhHidGetMouse(hid_mouse_event_t *p_event)
+{
+  if (is_init != true) return false;
+
+  return queue_try_remove(&mouse_queue, p_event);
+}
+
+// ★ core1 이 쓰는 중에 읽을 수 있다. 진단용이라 그대로 둔다 —
+//   마지막 리포트 한 줄이 섞여 보일 수는 있어도 동작에는 영향이 없다.
+bool usbhHidGetMouseDiag(uint8_t index, usbh_mouse_diag_t *p_diag)
+{
+  if (index >= CFG_TUH_HID) return false;
+  if (hid_info[index].is_mouse != true) return false;
+
+  *p_diag = mouse_diag[index];
+  return true;
+}
+
 uint32_t usbhHidGetRxCount(void)
 {
   return rx_count;
@@ -185,6 +337,84 @@ uint32_t usbhHidGetDropCount(void)
 
 //-- TinyUSB host 콜백. 전부 core1 에서 불린다.
 //
+
+static void mouseClear(uint8_t instance)
+{
+  memset(&mouse_diag[instance], 0, sizeof(usbh_mouse_diag_t));
+  mouse_is_hold[instance] = false;
+  mouse_buttons[instance] = 0;
+  mouse_want[instance]    = 0;
+  mouse_is_busy[instance] = false;
+}
+
+static void mouseMount(uint8_t instance, const uint8_t *p_desc, uint16_t len)
+{
+  usbh_mouse_diag_t *p_diag   = &mouse_diag[instance];
+  uint8_t            protocol = hid_info[instance].itf_protocol;
+
+  mouseClear(instance);
+
+  if (protocol == HID_ITF_PROTOCOL_KEYBOARD) return;
+
+  hidMouseParse(&p_diag->layout, p_desc, len);
+
+  if (p_diag->layout.is_valid != true && protocol != HID_ITF_PROTOCOL_MOUSE) return;
+
+  if (p_desc != NULL)
+  {
+    p_diag->desc_len = len;
+    memcpy(p_diag->desc, p_desc, (len < USBH_HID_DESC_MAX) ? len : USBH_HID_DESC_MAX);
+  }
+
+  if (protocol != HID_ITF_PROTOCOL_MOUSE)
+  {
+    p_diag->is_report = true;                 // boot 모드가 아예 없는 인터페이스다
+  }
+  else if (p_diag->layout.is_valid == true)
+  {
+    mouse_want[instance] = MOUSE_SWITCH_RETRY_MAX;
+  }
+
+  hid_info[instance].is_mouse = true;
+}
+
+// 마우스 리포트면 풀어서 마우스 큐에 넣고 true.
+static bool mouseReceive(uint8_t instance, const uint8_t *p_data, uint8_t len)
+{
+  usbh_mouse_diag_t *p_diag = &mouse_diag[instance];
+  hid_mouse_event_t  event  = {0, };
+  bool               ret;
+
+  if (hid_info[instance].is_mouse != true) return false;
+
+  p_diag->rx_count++;
+  p_diag->raw_len = len;
+  memcpy(p_diag->raw, p_data, len);
+
+  // ★ 전환하는 중에 온 리포트는 어느 모양인지 알 수 없다. 버린다.
+  //   리포트 ID 를 버튼으로 잘못 읽으면 클릭이 튄다.
+  if (mouse_is_busy[instance]) return true;
+
+  // 전환을 끝내 안 받아 준 장치는 처음부터 report 모드였을 수 있다. 모양으로 가린다.
+  if (p_diag->is_report != true && mouse_want[instance] == 0 &&
+      hidMouseIsMatch(&p_diag->layout, p_data, len) == true)
+  {
+    p_diag->is_report = true;
+  }
+
+  event.instance = instance;
+  event.buttons  = mouse_buttons[instance];
+
+  ret = p_diag->is_report ? hidMouseDecode(&p_diag->layout, p_data, len, &event)
+                          : hidMouseDecodeBoot(p_data, len, &event);
+
+  // 같은 인터페이스에 미디어키가 얹혀 오는 장치가 있다. 그건 남에게 넘긴다.
+  if (ret != true) return false;
+
+  mouse_buttons[instance] = event.buttons;
+  mousePush(&event);
+  return true;
+}
 
 void tuh_hid_mount_cb(uint8_t dev_addr, uint8_t instance,
                       uint8_t const *desc_report, uint16_t desc_len)
@@ -233,6 +463,9 @@ void tuh_hid_mount_cb(uint8_t dev_addr, uint8_t instance,
     }
   }
 
+  mount_time = time_us_32();
+  mouseMount(instance, desc_report, desc_len);
+
   // 리포트를 계속 받으려면 매번 다시 요청해야 한다.
   tuh_hid_receive_report(dev_addr, instance);
 }
@@ -242,6 +475,7 @@ void tuh_hid_umount_cb(uint8_t dev_addr, uint8_t instance)
   if (instance >= CFG_TUH_HID) return;
 
   memset(&hid_info[instance], 0, sizeof(usbh_hid_info_t));
+  mouseClear(instance);
 
   /* 그 장치의 마지막 인터페이스가 빠질 때만 이름을 지운다.
      한 키보드가 인터페이스를 여럿 낸다 (키보드 + 컨슈머 등) */
@@ -261,6 +495,13 @@ void tuh_hid_report_received_cb(uint8_t dev_addr, uint8_t instance,
   usbh_hid_report_t item;
 
   if (len > USBH_HID_REPORT_MAX) len = USBH_HID_REPORT_MAX;
+
+  if (instance < CFG_TUH_HID && mouseReceive(instance, report, (uint8_t)len) == true)
+  {
+    rx_count++;
+    tuh_hid_receive_report(dev_addr, instance);
+    return;
+  }
 
   item.dev_addr = dev_addr;
   item.instance = instance;

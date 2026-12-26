@@ -9,6 +9,7 @@
 
 #ifdef _USE_HW_USBH
 #include "tusb.h"
+#include "hid_mouse.h"
 
 #define USBH_PRODUCT_MAX    32
 
@@ -30,7 +31,23 @@ typedef struct
   bool     is_consumer;       // Consumer Control 인터페이스인가
   uint8_t  report_id;         // 0 이면 리포트에 ID 바이트가 없다
   uint16_t usage_page;
+
+  bool     is_mouse;          // 마우스 배치를 알아냈거나 boot 마우스다
 } usbh_hid_info_t;
+
+
+// 마우스 진단용. 리포트를 잘못 푸는 장치를 만나면 이 값만 있으면 된다 —
+// 디스크립터와 원본 리포트를 test/mouse_test.c 에 넣어 그대로 재현한다.
+typedef struct
+{
+  hid_mouse_layout_t layout;
+  bool     is_report;                         // report 모드로 풀고 있나 (아니면 boot)
+  uint16_t desc_len;                          // 원래 길이. 0 이면 못 받았다
+  uint8_t  desc[USBH_HID_DESC_MAX];           // 앞에서부터 담긴 만큼
+  uint8_t  raw_len;
+  uint8_t  raw[USBH_HID_REPORT_MAX];          // 마지막 원본 리포트
+  uint32_t rx_count;
+} usbh_mouse_diag_t;
 
 
 // USB-A 에서 올라온 HID 리포트 하나.
@@ -53,6 +70,10 @@ bool usbhHidGetInfo(uint8_t index, usbh_hid_info_t *p_info);
 
 // 큐에서 리포트를 꺼낸다. 없으면 false. core0 에서 부른다.
 bool usbhHidGetReport(usbh_hid_report_t *p_report);
+
+// 마우스는 따로 꺼낸다. 이미 풀어 둔 값이다. core0 에서 부른다.
+bool usbhHidGetMouse(hid_mouse_event_t *p_event);
+bool usbhHidGetMouseDiag(uint8_t index, usbh_mouse_diag_t *p_diag);
 
 uint32_t usbhHidGetRxCount(void);
 uint32_t usbhHidGetDropCount(void);

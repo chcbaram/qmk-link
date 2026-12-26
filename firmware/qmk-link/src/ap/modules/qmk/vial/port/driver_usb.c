@@ -44,7 +44,7 @@ static void usb_send_nkro(report_nkro_t *report)
 static void usb_send_mouse(report_mouse_t *report)
 {
 #ifdef MOUSE_ENABLE
-  /* report_mouse_t = { report_id, buttons, x, y, v, h } — IF1 의 ID 2 배치와 같다.
+  /* report_mouse_t = { report_id, buttons, boot_x, boot_y, x, y, v, h } — IF1 의 ID 2 배치와 같다.
    * host_mouse_send() 가 MOUSE_SHARED_EP 를 보고 report_id 를 채워 준다. */
   usbdHidSendExtra((const uint8_t *)report, sizeof(report_mouse_t));
 #else
