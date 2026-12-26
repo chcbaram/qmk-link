@@ -898,17 +898,50 @@ function skip() { if (cursor >= 0) { cursor++; next(); } }
 function clearAll() {
   if (!keys.length) { log('먼저 배열을 읽는다.'); return; }
 
-  const n = keys.filter(k => k.usage !== null).length;
+  const n = keys.filter(k => k.usage !== null && !isMouseUsage(k.usage)).length;
 
   if (n === 0) { log('이미 다 비어 있다.'); return; }
   if (!confirm(`배운 키 ${n}개를 모두 지운다. 배열은 그대로 둔다.`)) return;
 
-  keys.forEach(k => { k.usage = null; });
+  keys.forEach(k => { if (!isMouseUsage(k.usage)) k.usage = null; });   // 마우스는 다시 못 배운다
   dirty = true;
   cursor = -1;
   render();
   refreshUi();
   log(`${n}개를 지웠다. [마법사 시작] 으로 다시 배운다.`);
+}
+
+// ── 마우스 줄 ───────────────────────────────────────────
+//
+// 마우스 버튼 · 휠도 매트릭스에 자리가 있다 (펌웨어의 link_mouse.h).
+// 배열에 그려 두어야 VIA / Vial 에서 키를 바꿀 수 있다.
+//
+// ★ 눌러서 배울 수 없다. 보드가 마우스를 "눌린 키" 로 안 알려 준다 —
+//   이 보드에 꽂은 마우스로 이 화면을 클릭하면 그 클릭을 배워 버리기 때문이다.
+//   그래서 배운 상태로 한 줄을 통째로 넣는다.
+const MOUSE_NAMES = ['BTN1', 'BTN2', 'BTN3', 'BTN4', 'BTN5', 'BTN6', 'BTN7', 'BTN8',
+                     'WH_U', 'WH_D', 'WH_L', 'WH_R'];
+const isMouseUsage = (u) => u !== null && u >= USAGE.BTN1 && u <= USAGE.WH_R;
+const hasMouseRow  = () => keys.some(k => isMouseUsage(k.usage));
+
+function toggleMouseRow() {
+  if (!keys.length) { log('먼저 배열을 읽는다.'); return; }
+
+  const had = hasMouseRow();
+
+  if (had) {
+    keys = keys.filter(k => !isMouseUsage(k.usage));
+  } else {
+    const y = Math.max(...keys.map(k => k.y + k.h)) + 0.5;
+    MOUSE_NAMES.forEach((name, i) =>
+      keys.push({ x: i, y, w: 1, h: 1, label: name, usage: USAGE[name] }));
+  }
+  cursor = -1;
+  dirty = true;
+  render();
+  refreshUi();
+  log(had ? '마우스 줄을 뺐다. 마우스는 그대로 동작하고, 앱에서 안 보일 뿐이다.'
+          : '마우스 줄을 넣었다. 보드에 저장하면 VIA / Vial 에서 버튼과 휠에 키를 넣을 수 있다.');
 }
 
 // 잘못 배운 자리를 되돌린다. 커서는 그대로 둬서 바로 다시 누를 수 있게 한다.
@@ -1349,6 +1382,7 @@ function refreshUi() {
       stored ? `— SLOT ${editSlot} 의 원래 배열로 —` : '— 프리셋에서 고르기 —';
   }
 
+  $('mouseRow').textContent = hasMouseRow() ? '마우스 줄 빼기' : '마우스 줄 넣기';
   $('assign').disabled = (cursor < 0 || cursor >= keys.length);
 
   const badge = $('editBadge');
@@ -1434,6 +1468,7 @@ $('start').onclick = startWizard;
 $('skip').onclick = skip;
 $('clear').onclick = clearCur;
 $('clearAll').onclick = clearAll;
+$('mouseRow').onclick = toggleMouseRow;
 $('assign').onclick = manualAssign;
 $('manual').onkeydown = (e) => { if (e.key === 'Enter') manualAssign(); };
 $('editBadge').onclick = () => { if (!askDiscard('새로 만들기')) return; editSlot = -1; dirty = false; refreshUi(); log('고치던 SLOT 을 놓았다 — 이제 새로 만든다.'); };
