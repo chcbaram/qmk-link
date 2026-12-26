@@ -42,7 +42,7 @@ const CMD_MOUSE_STATE = 0x11;   // 버전 10 — 누른 마우스 버튼 · 굴�
 //   펌웨어를 안 굽고 웹만 새로 고치면(또는 그 반대면) 새 기능이 조용히 안 돈다.
 //   실제로 "키보드 이름이 왜 안 뜨지" 로 한참 헤맸다. 화면이 답하게 한다.
 //   ★ link_cmd.h 의 LINK_CMD_VERSION 을 올리면 여기도 올린다.
-const CMD_VERSION_NEED = 10;
+const CMD_VERSION_NEED = 11;
 const SEL_AUTO        = 0xFF;
 const REPORT_LEN  = 32;
 
@@ -1501,11 +1501,19 @@ function download(name, obj) {
 
 // ★ 내보내기와 보드에 담기가 같은 것을 써야 한다.
 //   두 군데서 따로 만들면 반드시 어긋난다.
+//
+// 우리 전용 키. ★ 순서가 곧 키코드다. tools/gen_keymap.py 의 CUSTOM_KEYCODES 와 같아야 한다.
+const CUSTOM_KEYCODES = [
+  { name: 'DRAG_SCROLL', title: 'Drag Scroll while held', shortName: 'Drag\nScroll' },
+  { name: 'DRAG_TOGGLE', title: 'Drag Scroll on / off',   shortName: 'Drag\nToggle' },
+];
+
 function buildDef(isVial) {
   const def = {
     name: $('name').value || (isVial ? 'QMK-LINK VIAL' : 'QMK-LINK VIA'),
     vendorId: '0x0483', productId: '0x' + hex4(slotPid()),
     matrix: { rows: 16, cols: 16 },
+    customKeycodes: CUSTOM_KEYCODES,
     layouts: { keymap: buildLayout(legendAddr) },
   };
   if (isVial) def.lighting = 'none';

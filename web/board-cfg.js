@@ -1,4 +1,4 @@
-// 보드 설정 — LED 밝기 · 레이어 색 · Vial 잠금 해제 조합.
+// 보드 설정 — LED 밝기 · 레이어 색 · 드래그 스크롤 · Vial 잠금 해제 조합.
 //
 // 펌웨어 쪽은 firmware/.../link/link_cfg.c, 명령 형식은 link_cmd.h 에 있다.
 //
@@ -11,12 +11,17 @@ const CMD_CFG_CTRL   = 0x0D;
 const CMD_CFG_UNLOCK = 0x0E;
 const CMD_ITEM_GET   = 0x0F;
 const CMD_ITEM_SET   = 0x10;
+const CMD_DRAG_GET   = 0x12;
+const CMD_DRAG_SET   = 0x13;
 
 const CTRL_SAVE = 0, CTRL_REVERT = 1, CTRL_DEFAULT = 2;
 const CAP_WAIT  = 1, CAP_DONE    = 2;               // link_cap_t
 
 const VERSION_MIN = 9;                              // LED 표시를 하나씩 끄는 버전
+const VERSION_DRAG = 11;                            // 드래그 스크롤
 const LAYER_MAX   = 8;
+
+const DRAG_INVERT = 0x01, DRAG_VERT = 0x02;         // link_cfg.h 의 LINK_DRAG_*
 
 // LED 표시. ★ 순서는 link_cfg.h 의 LINK_ITEM_*, bit 는 LINK_LED_* 와 같아야 한다.
 // 레이어는 색이 여덟이라 아래 "레이어 색" 줄에 따로 있다.
@@ -35,6 +40,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 let call     = null;       // (sub, args, timeout) => 응답
 let nameOf   = () => '';
 let ready    = false;      // 연결됐고 이 펌웨어가 지원한다
+let hasDrag  = false;
 let unsaved  = false;
 let learning = false;
 let sending  = false;      // 미리보기를 보내는 중
@@ -82,6 +88,7 @@ export function initBoardCfg(opt) {
     $('cfgItems').append(row);
     for (const e of row.querySelectorAll('input')) e.oninput = preview;
   }
+  for (const id of ['cfgDragSpeed', 'cfgDragInvert', 'cfgDragVert']) $(id).oninput = preview;
   $('cfgSave').onclick    = () => ctrl(CTRL_SAVE, '저장했다');
   $('cfgRevert').onclick  = () => ctrl(CTRL_REVERT, '저장된 값으로 되돌렸다');
   $('cfgDefault').onclick = () => ctrl(CTRL_DEFAULT, '기본값이다. 저장해야 남는다');
@@ -99,6 +106,9 @@ export async function loadBoardCfg(version, isVial) {
     $('cfgNote').style.display = '';
     return;
   }
+
+  hasDrag = version >= VERSION_DRAG;
+  for (const e of document.querySelectorAll('.cfg-drag')) e.style.display = hasDrag ? '' : 'none';
 
   try {
     await readLed();
@@ -162,12 +172,21 @@ async function readLed() {
     $('cfgDim' + it.id).value = q[3 + i];
     if (it.color) $('cfgRgb' + it.id).value = hexColor(q, 8 + (i - 1) * 3);
   });
+  if (hasDrag) {
+    const d = await call(CMD_DRAG_GET, []);
+    if (d[2] !== 0) throw new Error('DRAG_GET');
+
+    $('cfgDragSpeed').value    = d[3];
+    $('cfgDragInvert').checked = (d[4] & DRAG_INVERT) !== 0;
+    $('cfgDragVert').checked   = (d[4] & DRAG_VERT) !== 0;
+  }
   showState((r[4] & FLAG_UNSAVED) !== 0);
 }
 
 function showState(isUnsaved, msg) {
   unsaved = isUnsaved;
   $('cfgBrightVal').textContent = $('cfgBright').value === '0' ? '끔' : $('cfgBright').value + '%';
+  $('cfgDragSpeedVal').textContent = $('cfgDragSpeed').value;
   for (const it of ITEMS) {
     $('cfgDimVal' + it.id).textContent = $('cfgDim' + it.id).value + '%';
     $('cfgRow' + it.id).classList.toggle('off', !$('cfgOn' + it.id).checked);
@@ -189,6 +208,11 @@ function ledArgs() {
   a[2] = ledFlags();
   for (let i = 0; i < LAYER_MAX; i++) putColor(a, 6 + i * 3, 'cfgLayer' + i);
   return a;
+}
+
+function dragArgs() {
+  return [0, Number($('cfgDragSpeed').value),
+          ($('cfgDragInvert').checked ? DRAG_INVERT : 0) | ($('cfgDragVert').checked ? DRAG_VERT : 0)];
 }
 
 function itemArgs() {
@@ -214,6 +238,10 @@ async function preview() {
       const r = await call(CMD_CFG_SET, ledArgs());
       const q = await call(CMD_ITEM_SET, itemArgs());
       if (r[2] !== 0 || q[2] !== 0) throw new Error('CFG_SET');
+      if (hasDrag) {
+        const d = await call(CMD_DRAG_SET, dragArgs());
+        if (d[2] !== 0) throw new Error('DRAG_SET');
+      }
     } while (again);
   } catch {
     showState(true, '보드가 답하지 않는다');

@@ -283,9 +283,23 @@
         <span>레이어 색</span>
         <div class="row" id="cfgLayers"></div>
 
+        <span class="cfg-drag">드래그 스크롤</span>
+        <div class="cfg-drag">
+          <div class="row">
+            <label for="cfgDragSpeed">속도</label>
+            <input type="range" id="cfgDragSpeed" min="1" max="9" step="1">
+            <span id="cfgDragSpeedVal"></span>
+            <label><input type="checkbox" id="cfgDragInvert"> 방향 뒤집기</label>
+            <label><input type="checkbox" id="cfgDragVert"> 세로로만</label>
+          </div>
+          <div class="note" style="margin-top:4px">마우스를 움직이면 커서 대신 화면이 스크롤된다.
+            켜는 키는 VIA / Vial 에서 넣는다 — <b>Drag Scroll</b>(누르는 동안) · <b>Drag Toggle</b>(켜고 끄기).
+            Vial 은 <b>User</b> 탭, VIA 는 <b>Custom</b> 에 있다. 안 보이면 [배열] 탭에서 SLOT 을 다시 저장한다.</div>
+        </div>
+
         <span></span>
         <div class="row">
-          <button id="cfgSave">LED 설정 저장</button>
+          <button id="cfgSave">설정 저장</button>
           <button id="cfgRevert">되돌리기</button>
           <button id="cfgDefault">기본값</button>
           <span class="note" id="cfgState"></span>
