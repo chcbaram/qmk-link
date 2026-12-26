@@ -38,9 +38,11 @@ PC 에는 **VIA / Vial 로 편집 가능한 키보드**로 보이게 한다.
 | **완료** | **09-2 온디바이스 저장** — 저장소 · 업로드 도구 · **Vial 정의 서빙** |
 | **완료** | **09-2-4 PID 전환** — VIA 도 정의를 자동으로 고른다 (`0x5400` + SLOT) |
 | **완료** | **09-3 키맵 프로파일** — **SLOT 이 곧 프로파일.** 키보드마다 키맵이 따로다 |
-| **완료** | **보드 설정** (2026-12-26, 미배포) — LED 표시별 색 · 밝기 · 켜고 끄기와 Vial 잠금 해제 조합을 웹에서 바꾼다. 마우스키 수정 |
+| **완료** | **보드 설정** (2026-12-26) — LED 표시별 색 · 밝기 · 켜고 끄기와 Vial 잠금 해제 조합을 웹에서 바꾼다. 마우스키 수정 |
 
-**릴리스** : **[v1.1.0](https://github.com/chcbaram/qmk-link/releases/tag/v1.1.0)** — 09단계 전부.
+**릴리스** : **[v1.3.0](https://github.com/chcbaram/qmk-link/releases/tag/v1.3.0)** — 보드 설정(LED · 잠금 해제 조합) · 마우스키 수정.
+[v1.2.0](https://github.com/chcbaram/qmk-link/releases/tag/v1.2.0) 은 이슈 001 수정,
+[v1.1.0](https://github.com/chcbaram/qmk-link/releases/tag/v1.1.0) 은 09단계 전부.
 [v1.0.0](https://github.com/chcbaram/qmk-link/releases/tag/v1.0.0) 은 08단계까지.
 **웹 마법사** : <https://chcbaram.github.io/qmk-link/>
 
