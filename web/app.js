@@ -969,14 +969,20 @@ const isMouseUsage = (u) => u !== null && u >= USAGE.BTN1 && u <= USAGE.WH_R;
 const hasMouseRow  = () => keys.some(k => isMouseUsage(k.usage));
 
 function toggleMouseRow() {
-  if (!keys.length) { log('먼저 배열을 읽는다.'); return; }
+  // 배열을 붙여넣고 [배열 읽기] 를 안 누른 채 누를 수 있다. 대신 읽어 준다.
+  if (!keys.length && $('kle').value.trim()) {
+    trustCoords = true;
+    loadKle();
+    if (!keys.length) return;             // 못 읽었다. 이유는 loadKle() 이 적었다
+  }
 
   const had = hasMouseRow();
 
   if (had) {
     keys = keys.filter(k => !isMouseUsage(k.usage));
   } else {
-    const y = Math.max(...keys.map(k => k.y + k.h)) + 0.5;
+    // 배열이 비어 있으면 마우스만 있는 배열이 된다. 0.5 는 제목 자리다
+    const y = Math.max(0, ...keys.map(k => k.y + k.h)) + 0.5;
     MOUSE_NAMES.forEach((name, i) =>
       keys.push({ x: i, y, w: 1, h: 1, label: name, usage: USAGE[name] }));
   }
