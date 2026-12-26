@@ -35,13 +35,14 @@ const CMD_SLOT_ERASE  = 0x07;
 const CMD_SEL_SET     = 0x08;
 const CMD_HOST_INFO   = 0x09;   // 버전 4 — 키보드가 말하는 이름
 const CMD_BOARD_INFO  = 0x0A;   // 버전 5 — 펌웨어 버전
+const CMD_MOUSE_STATE = 0x11;   // 버전 10 — 누른 마우스 버튼 · 굴린 휠
 
 // ★ 이 페이지가 기대하는 펌웨어 명령 버전.
 //
 //   펌웨어를 안 굽고 웹만 새로 고치면(또는 그 반대면) 새 기능이 조용히 안 돈다.
 //   실제로 "키보드 이름이 왜 안 뜨지" 로 한참 헤맸다. 화면이 답하게 한다.
 //   ★ link_cmd.h 의 LINK_CMD_VERSION 을 올리면 여기도 올린다.
-const CMD_VERSION_NEED = 9;
+const CMD_VERSION_NEED = 10;
 const SEL_AUTO        = 0xFF;
 const REPORT_LEN  = 32;
 
@@ -628,6 +629,8 @@ async function poll() {
     if (currentTab() === 'layout' && !isLearning()) for (const u of cur) if (!prevPressed.has(u)) onKeyDown(u);
     prevPressed = cur;
 
+    if (cmdVer >= 10 && currentTab() === 'layout' && hasMouseRow()) await pollMouse();
+
     // ★ 키보드를 바꿔 꽂으면 스스로 따라간다.
     //
     //   USB-A 쪽은 사용자가 아무 때나 바꾼다. 연결할 때 한 번만 읽으면
@@ -637,6 +640,33 @@ async function poll() {
 
     await sleep(20);
   }
+}
+
+// 마우스 줄에서 지금 누른 버튼 · 굴린 휠 칸을 반짝인다. **보여 주기만 한다** —
+// 배열에는 아무것도 안 넣는다.
+const HIT_MS = 250;
+let mousePrev = null;             // 직전의 누른 횟수 [버튼 8 + 휠 4]
+const mouseHitUntil = new Array(12).fill(0);
+
+async function pollMouse() {
+  let r;
+  try { r = await send(CMD_MOUSE_STATE); } catch { return; }
+
+  const count = r.slice(4, 16), now = Date.now();
+
+  count.forEach((c, i) => {
+    if (mousePrev && c !== mousePrev[i]) mouseHitUntil[i] = now + HIT_MS;
+    if (i < 8 && (r[3] >> i & 1)) mouseHitUntil[i] = now + HIT_MS;     // 누르고 있는 동안
+  });
+  mousePrev = count;
+
+  // 다시 그리지 않고 표시만 바꾼다. render() 를 부르면 누르던 칸이 바뀌어 클릭이 샌다
+  const cells = $('board').children;
+  keys.forEach((k, i) => {
+    if (isMouseUsage(k.usage) && cells[i]) {
+      cells[i].classList.toggle('hit', mouseHitUntil[k.usage - USAGE.BTN1] > now);
+    }
+  });
 }
 
 let tick = 0;
@@ -839,13 +869,14 @@ function render() {
   let maxx = 0, maxy = 0;
   keys.forEach((k, i) => {
     const d = document.createElement('div');
-    d.className = 'key' + (i === cursor ? ' cur' : '') + (k.usage !== null ? ' done' : '');
+    d.className = 'key' + (i === cursor ? ' cur' : '') + (isMouseUsage(k.usage) ? ' mouse' : k.usage !== null ? ' done' : '');
     d.style.left = k.x * U + 'px';
     d.style.top = k.y * U + 'px';
     d.style.width = k.w * U - 4 + 'px';
     d.style.height = k.h * U - 4 + 'px';
-    d.textContent = k.usage !== null ? (NAME_OF[k.usage] || '0x' + k.usage.toString(16)) : k.label;
-    d.title = k.usage !== null ? '0x' + k.usage.toString(16).toUpperCase() : '아직 안 배움';
+    d.textContent = isMouseUsage(k.usage) ? MOUSE_LABELS[k.usage - USAGE.BTN1]
+                  : k.usage !== null ? (NAME_OF[k.usage] || '0x' + k.usage.toString(16)) : k.label;
+    d.title = k.usage !== null ? (NAME_OF[k.usage] ? NAME_OF[k.usage] + ' ' : '') + '0x' + k.usage.toString(16).toUpperCase() : '아직 안 배움';
     d.onclick = () => {
       cursor = i; render(); refreshUi();
       log('이 자리의 키를 누른다. 못 누르는 키면 아래에서 이름으로 직접 넣는다.');
@@ -853,6 +884,16 @@ function render() {
     box.appendChild(d);
     maxx = Math.max(maxx, k.x + k.w); maxy = Math.max(maxy, k.y + k.h);
   });
+  // 마우스 줄 위에 제목을 단다. ★ 키를 다 넣은 **뒤**다 — pollMouse() 가 칸을 순번으로 찾는다
+  const mouse = keys.filter(k => isMouseUsage(k.usage));
+  if (mouse.length) {
+    const h = document.createElement('div');
+    h.className = 'mouse-head';
+    h.textContent = '마우스 — 누르거나 굴리면 반짝인다';
+    h.style.left = Math.min(...mouse.map(k => k.x)) * U + 'px';
+    h.style.top = Math.min(...mouse.map(k => k.y)) * U - 19 + 'px';
+    box.appendChild(h);
+  }
   box.style.width = maxx * U + 'px';
   box.style.height = maxy * U + 'px';
   $('progress').textContent = `${keys.filter(k => k.usage !== null).length} / ${keys.length}`;
@@ -921,6 +962,9 @@ function clearAll() {
 //   그래서 배운 상태로 한 줄을 통째로 넣는다.
 const MOUSE_NAMES = ['BTN1', 'BTN2', 'BTN3', 'BTN4', 'BTN5', 'BTN6', 'BTN7', 'BTN8',
                      'WH_U', 'WH_D', 'WH_L', 'WH_R'];
+// 화면에만 쓰는 이름. 내보내는 파일에는 위 이름이 들어간다.
+const MOUSE_LABELS = ['왼쪽', '오른쪽', '휠 클릭', '뒤로', '앞으로', '버튼 6', '버튼 7', '버튼 8',
+                      '휠 ↑', '휠 ↓', '휠 ←', '휠 →'];
 const isMouseUsage = (u) => u !== null && u >= USAGE.BTN1 && u <= USAGE.WH_R;
 const hasMouseRow  = () => keys.some(k => isMouseUsage(k.usage));
 
@@ -941,7 +985,7 @@ function toggleMouseRow() {
   render();
   refreshUi();
   log(had ? '마우스 줄을 뺐다. 마우스는 그대로 동작하고, 앱에서 안 보일 뿐이다.'
-          : '마우스 줄을 넣었다. 보드에 저장하면 VIA / Vial 에서 버튼과 휠에 키를 넣을 수 있다.');
+          : '마우스 줄을 넣었다. 버튼을 누르거나 휠을 굴리면 그 칸이 반짝인다. 보드에 저장하면 VIA / Vial 에서 버튼과 휠에 키를 넣을 수 있다.');
 }
 
 // 잘못 배운 자리를 되돌린다. 커서는 그대로 둬서 바로 다시 누를 수 있게 한다.
