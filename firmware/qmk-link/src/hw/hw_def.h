@@ -85,7 +85,8 @@
  *   0x1D0000  SLOT 저장소   128KB   8KB x 16
  *   0x1F0000  (예약)         32KB   ← 09-2 까지 EEPROM 이 있던 자리
  *   0x1F8000  선택 표         4KB
- *   0x1F9000  (예약)         24KB
+ *   0x1F9000  보드 설정       4KB   LED · 잠금 해제 조합 (link_cfg.c)
+ *   0x1FA000  (예약)         20KB
  *   0x1FF000  flash test      4KB
  *
  * ★ EEPROM 을 저장소 **아래**로 내렸다.
@@ -119,6 +120,11 @@
 //   마지막 것을 쓴다. 슬롯 blob(8KB) 을 다시 굽지 않아도 된다.
 #define      HW_FLASH_KBD_SEL_BEGIN   0x1F8000UL
 #define      HW_FLASH_KBD_SEL_SIZE    0x001000UL   /* 4KB = 16B x 256 */
+
+// 웹에서 바꾸는 보드 설정 (ap/modules/link/link_cfg.c). 64B 씩 덧붙인다.
+// 두 트리가 같이 쓴다 — 선택 표와 같은 이유다.
+#define      HW_FLASH_CFG_BEGIN       0x1F9000UL
+#define      HW_FLASH_CFG_SIZE        0x001000UL   /* 4KB = 64B x 64 */
 
 #define      HW_FLASH_E2P_VIA_BEGIN   0x1A0000UL
 #define      HW_FLASH_E2P_VIA_SIZE    HW_FLASH_E2P_SIZE
@@ -204,6 +210,7 @@
 #define _USE_CLI_HW_RESET           1
 #define _USE_CLI_HW_FLASH           1
 #define _USE_CLI_AP_KBD             1
+#define _USE_CLI_AP_CFG             1
 
 
 #endif

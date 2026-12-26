@@ -41,6 +41,8 @@ extern host_driver_t usb_driver;    /* port/driver_usb.c */
 #ifdef VIAL_ENABLE
 /* 저장된 레이아웃이 있으면 Vial 정의를 그것으로 내준다 */
 bool vialServeDefinition(uint8_t *p_data, uint8_t length);   /* port/vial_port.c */
+/* 잠금 해제 조합을 우리 설정(link_cfg)으로 확인한다 */
+bool vialServeUnlock(uint8_t *p_data, uint8_t length);
 #endif
 
 static void cliCmd(cli_args_t *args);
@@ -138,6 +140,13 @@ void qmkProfileCopyTo(uint8_t profile)
   eepromProfileCopy(profile);
 }
 
+uint8_t qmkGetLayer(void)
+{
+  if (is_qmk_on != true || is_passthrough == true) return 0;
+
+  return get_highest_layer(layer_state | default_layer_state);
+}
+
 bool qmkIsBusy(void)
 {
   return is_busy;
@@ -200,6 +209,7 @@ void qmkUpdate(void)
 #ifdef VIAL_ENABLE
       /* 저장된 레이아웃이 있으면 Vial 정의를 그것으로 내준다 */
       if (vialServeDefinition(raw_data, HID_RAW_REPORT_LEN)) continue;
+      if (vialServeUnlock(raw_data, HID_RAW_REPORT_LEN)) continue;
 
       if (linkCmdHandle(raw_data, HID_RAW_REPORT_LEN, vial_unlocked == 0)) continue;
 #else
@@ -254,6 +264,7 @@ static void cliCmd(cli_args_t *args)
     cliPrintf("protocol  : %d (%s)\n", usbdHidGetProtocol(),
               usbdHidGetProtocol() ? "report - NKRO" : "boot - 6KRO");
     cliPrintf("nkro      : %d\n", keymap_config.nkro);
+    cliPrintf("layer     : %d\n", qmkGetLayer());
     cliPrintf("link set  : %d 회, 지금 눌린 키 %d\n",
               linkGetSetCount(), linkGetKeyCount());
     cliPrintf("link rows : ");

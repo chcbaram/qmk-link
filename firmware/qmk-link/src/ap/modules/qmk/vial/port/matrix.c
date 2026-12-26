@@ -14,6 +14,7 @@
 #include "keyboard.h"
 #include "util.h"
 #include "link.h"
+#include "link_cfg.h"
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -36,9 +37,14 @@ void matrix_init(void)
 
 uint8_t matrix_scan(void)
 {
-  bool changed;
+  static bool mute_pre = false;
+  bool        mute     = linkCfgIsMute();
+  bool        changed;
 
-  changed = linkIsChanged();
+  // ★ 잠금 해제 조합을 배우는 동안은 "아무것도 안 눌림" 으로 보인다.
+  //   그래야 누르고 있는 키가 PC 로 안 나가고, 이미 눌려 있던 키는 제대로 떼진다.
+  changed  = linkIsChanged() || (mute != mute_pre);
+  mute_pre = mute;
 
   if (changed)
   {
@@ -46,7 +52,7 @@ uint8_t matrix_scan(void)
 
     for (uint8_t row = 0; row < MATRIX_ROWS; row++)
     {
-      matrix[row] = (matrix_row_t)linkGetRow(row);
+      matrix[row] = mute ? 0 : (matrix_row_t)linkGetRow(row);
     }
   }
 

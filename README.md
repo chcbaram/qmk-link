@@ -134,6 +134,7 @@ CLI 로 보려면 `kbd`, 파일로 넣고 빼려면 [`tools/kbd_upload.py`](firm
 | **Vial** | [vial.rocks](https://vial.rocks) — **정의를 장치가 직접 내주므로 파일이 필요 없다** |
 
 Vial 은 편집 전에 **잠금 해제**가 필요하다 — **왼쪽 Shift + A 를 함께 5초 이상** 누른다.
+조합은 [웹페이지](https://chcbaram.github.io/qmk-link/)의 **보드 설정**에서 바꾼다.
 
 ### 배열에 대해
 
@@ -153,9 +154,12 @@ ISO Enter 든 ANSI Enter 든 같은 `0x28` 이라 레이아웃 옵션도 필요 
 | PC 가 잠듦 | 소등 |
 | PC 미연결 | 빨강 빠른 점멸 |
 | 키보드 없음 | 주황 느린 점멸 |
-| 정상 | 초록 |
-| CapsLock | 보라 |
+| 정상 | 지금 레이어의 색 (0 초록 · 1 파랑 · 2 빨강 · 3 노랑 · 4 하늘 · 5 흰색 · 6 주황 · 7 분홍) |
+| CapsLock | 보라 (레이어 0 일 때만) |
 | 키 눌림 | 흰색 짧게 |
+
+**밝기 · 레이어 색 · 키 반짝임**은 [웹페이지](https://chcbaram.github.io/qmk-link/)의
+**보드 설정**에서 바꾼다. 밝기를 0 으로 두면 완전히 꺼진다.
 
 ### CLI
 
@@ -166,6 +170,7 @@ Type-C 의 CDC 포트로 붙는다 (115200). **엔터는 `\r` 만** — `\r\n` �
 | `qmk info` / `qmk matrix` | QMK 상태 · 눌린 usage 보기 |
 | `qmk eeprom` | 키맵 저장 상태 |
 | `kbd info` / `kbd sel` / `kbd erase` | 담아 둔 배열(SLOT) 목록 · 고르기 · 지우기 |
+| `cfg info` / `cfg bright` / `cfg save` / `cfg reset` | 보드 설정 (밝기 · 레이어 색 · 잠금 해제 조합) |
 | `key info` | 키 입력 경로 진단 (리포트가 어디서 막히는지) |
 | `key sim tap <usage>` | 가상 키를 넣고 QMK 가 만든 리포트를 본다 (호스트로는 안 나간다) |
 | `usbh info` / `usbh dump` | USB 호스트 · 꽂힌 키보드 |

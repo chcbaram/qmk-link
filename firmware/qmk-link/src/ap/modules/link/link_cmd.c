@@ -1,6 +1,7 @@
 #include "link_cmd.h"
 #include "link.h"
 #include "kbd_store.h"
+#include "link_cfg.h"
 #include "usbd_hid.h"
 #include "usb.h"
 #include "usbh.h"
@@ -280,6 +281,56 @@ bool linkCmdHandle(uint8_t *p_data, uint8_t length, bool vial_locked)
       memset(&p_data[2], 0, length - 2);
       p_data[2] = ok ? LINK_RC_OK : LINK_RC_FAIL;
       p_data[3] = willReenum();
+      break;
+    }
+
+    case LINK_CMD_CFG_GET:
+    {
+      const link_cfg_t *p_cfg = linkCfgGet();
+
+      memset(&p_data[2], 0, length - 2);
+      p_data[3] = p_cfg->bright;
+      p_data[4] = (p_cfg->key_flash ? 0x01 : 0) | (linkCfgIsDirty() ? 0x02 : 0);
+      memcpy(&p_data[8], p_cfg->layer_rgb, sizeof(p_cfg->layer_rgb));
+      break;
+    }
+
+    case LINK_CMD_CFG_SET:
+    {
+      bool ok = linkCfgSetLed(p_data[3], p_data[4] & 0x01, &p_data[8]);
+
+      memset(&p_data[2], 0, length - 2);
+      p_data[2] = ok ? LINK_RC_OK : LINK_RC_RANGE;
+      break;
+    }
+
+    case LINK_CMD_CFG_CTRL:
+    {
+      uint8_t op = p_data[2];
+
+      memset(&p_data[2], 0, length - 2);
+
+      if      (op == 0) p_data[2] = linkCfgSave() ? LINK_RC_OK : LINK_RC_FAIL;
+      else if (op == 1) linkCfgRevert();
+      else if (op == 2) linkCfgDefaultLed();
+      else              p_data[2] = LINK_RC_RANGE;
+      break;
+    }
+
+    case LINK_CMD_CFG_UNLOCK:
+    {
+      const link_cfg_t *p_cfg = linkCfgGet();
+      uint8_t           op    = p_data[2];
+
+      memset(&p_data[2], 0, length - 2);
+
+      if      (op == 1) linkCfgCaptureStart();
+      else if (op == 2) linkCfgCaptureCancel();
+      else if (op != 0) p_data[2] = LINK_RC_RANGE;
+
+      p_data[3] = (uint8_t)linkCfgCaptureGet(&p_data[4]);
+      p_data[5] = p_cfg->unlock_cnt;
+      memcpy(&p_data[6], p_cfg->unlock_key, sizeof(p_cfg->unlock_key));
       break;
     }
 

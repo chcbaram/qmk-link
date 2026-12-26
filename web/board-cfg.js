@@ -1,0 +1,230 @@
+// 보드 설정 — LED 밝기 · 레이어 색 · Vial 잠금 해제 조합.
+//
+// 펌웨어 쪽은 firmware/.../link/link_cfg.c, 명령 형식은 link_cmd.h 에 있다.
+//
+// ★ 움직이는 동안은 미리보기(CFG_SET, RAM)고 [저장] 을 눌러야 플래시에 간다.
+//   슬라이더를 끄는 내내 플래시를 구우면 안 된다.
+
+const CMD_CFG_GET    = 0x0B;
+const CMD_CFG_SET    = 0x0C;
+const CMD_CFG_CTRL   = 0x0D;
+const CMD_CFG_UNLOCK = 0x0E;
+
+const CTRL_SAVE = 0, CTRL_REVERT = 1, CTRL_DEFAULT = 2;
+const CAP_WAIT  = 1, CAP_DONE    = 2;               // link_cap_t
+
+const VERSION_MIN = 8;                              // 이 명령들이 생긴 버전
+const LAYER_MAX   = 8;
+
+const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+let call     = null;       // (sub, args, timeout) => 응답
+let nameOf   = () => '';
+let ready    = false;      // 연결됐고 이 펌웨어가 지원한다
+let unsaved  = false;
+let learning = false;
+let sending  = false;      // 미리보기를 보내는 중
+let again    = false;      // 그사이 또 바뀌었다
+let unlock   = [0xE1, 0xE5];      // 옛 펌웨어는 좌우 Shift 로 고정돼 있다
+
+const KEY_TEXT = { 0xE0: '왼쪽 Ctrl', 0xE1: '왼쪽 Shift', 0xE2: '왼쪽 Alt', 0xE3: '왼쪽 GUI',
+                   0xE4: '오른쪽 Ctrl', 0xE5: '오른쪽 Shift', 0xE6: '오른쪽 Alt', 0xE7: '오른쪽 GUI' };
+
+function unlockText() {
+  // 모디파이어를 앞에 — 사람이 말하는 순서다
+  return [...unlock].sort((a, b) => (b >= 0xE0) - (a >= 0xE0) || a - b)
+    .map(u => KEY_TEXT[u] || nameOf(u) || '0x' + u.toString(16).toUpperCase().padStart(2, '0'))
+    .join(' + ');
+}
+
+export function isLearning() { return learning; }
+
+export function initBoardCfg(opt) {
+  call   = opt.call;
+  nameOf = opt.nameOf;
+
+  for (let i = 0; i < LAYER_MAX; i++) {
+    const box = document.createElement('label');
+    const inp = document.createElement('input');
+
+    box.className = 'layer';
+    inp.type = 'color';
+    inp.id   = 'cfgLayer' + i;
+    inp.oninput = preview;
+    box.append(inp, String(i));
+    $('cfgLayers').append(box);
+  }
+
+  $('cfgBright').oninput  = preview;
+  $('cfgFlash').onchange  = preview;
+  $('cfgSave').onclick    = () => ctrl(CTRL_SAVE, '저장했다');
+  $('cfgRevert').onclick  = () => ctrl(CTRL_REVERT, '저장된 값으로 되돌렸다');
+  $('cfgDefault').onclick = () => ctrl(CTRL_DEFAULT, '기본값이다. 저장해야 남는다');
+  $('unlockStart').onclick = () => (learning ? cancelLearn() : learn());
+}
+
+// 연결한 직후에 부른다.
+export async function loadBoardCfg(version, isVial) {
+  ready  = false;
+  unlock = [0xE1, 0xE5];
+  $('cfgBody').style.display = 'none';
+
+  if (version < VERSION_MIN) {
+    $('cfgNote').textContent = `이 설정은 명령 v${VERSION_MIN} 이상 펌웨어에서 된다. 새 펌웨어를 구우면 나온다.`;
+    $('cfgNote').style.display = '';
+    return;
+  }
+
+  try {
+    await readLed();
+    await readUnlock();
+  } catch {
+    $('cfgNote').textContent = '설정을 읽지 못했다. 연결을 끊고 다시 연결한다.';
+    $('cfgNote').style.display = '';
+    return;
+  }
+
+  ready = true;
+  for (const e of document.querySelectorAll('.cfg-vial')) e.style.display = isVial ? '' : 'none';
+  $('unlockNote').textContent = '';
+  $('cfgNote').style.display = 'none';
+  $('cfgBody').style.display = '';
+}
+
+// 끊기 전에 부른다. 저장 안 한 미리보기를 보드에 남기지 않는다.
+export async function closeBoardCfg() {
+  const was = ready;
+
+  ready = false;
+  if (was) {
+    try {
+      if (learning) await call(CMD_CFG_UNLOCK, [2]);
+      if (unsaved)  await call(CMD_CFG_CTRL, [CTRL_REVERT]);
+    } catch { /* 이미 뽑혔으면 할 일이 없다 */ }
+  }
+  learning = false;
+  unsaved  = false;
+  $('cfgBody').style.display = 'none';
+  $('cfgNote').textContent = '보드를 연결하면 여기서 바꿀 수 있다.';
+  $('cfgNote').style.display = '';
+}
+
+// ── LED ────────────────────────────────────────────────
+async function readLed() {
+  const r = await call(CMD_CFG_GET, []);
+  if (r[2] !== 0) throw new Error('CFG_GET');
+
+  $('cfgBright').value  = r[3];
+  $('cfgFlash').checked = (r[4] & 1) !== 0;
+  for (let i = 0; i < LAYER_MAX; i++) {
+    $('cfgLayer' + i).value = '#' + [...r.slice(8 + i * 3, 11 + i * 3)]
+      .map(v => v.toString(16).padStart(2, '0')).join('');
+  }
+  showState((r[4] & 2) !== 0);
+}
+
+function showState(isUnsaved, msg) {
+  unsaved = isUnsaved;
+  $('cfgBrightVal').textContent = $('cfgBright').value === '0' ? '끔' : $('cfgBright').value + '%';
+  $('cfgSave').disabled   = !unsaved;
+  $('cfgRevert').disabled = !unsaved;
+  $('cfgState').textContent = msg || (unsaved ? '● 저장 안 함 — 지금은 미리보기다' : '');
+}
+
+function ledArgs() {
+  const a = new Array(30).fill(0);        // 리포트의 [2..31]
+
+  a[1] = Number($('cfgBright').value);
+  a[2] = $('cfgFlash').checked ? 1 : 0;
+  for (let i = 0; i < LAYER_MAX; i++) {
+    const v = parseInt($('cfgLayer' + i).value.slice(1), 16);
+
+    a[6 + i * 3] = v >> 16;
+    a[7 + i * 3] = (v >> 8) & 0xFF;
+    a[8 + i * 3] = v & 0xFF;
+  }
+  return a;
+}
+
+// ★ 하나 보내는 동안 바뀐 것은 모아서 마지막 값만 보낸다.
+//   슬라이더는 초당 수십 번 이벤트를 낸다. 다 보내면 밀려서 뒤늦게 따라온다.
+async function preview() {
+  showState(true);
+  if (sending) { again = true; return; }
+
+  sending = true;
+  try {
+    do {
+      again = false;
+      const r = await call(CMD_CFG_SET, ledArgs());
+      if (r[2] !== 0) throw new Error('CFG_SET');
+    } while (again);
+  } catch {
+    showState(true, '보드가 답하지 않는다');
+  } finally { sending = false; }
+}
+
+async function ctrl(op, msg) {
+  while (sending) await sleep(5);         // 마지막 미리보기까지 간 뒤에 저장한다
+
+  try {
+    const r = await call(CMD_CFG_CTRL, [op], 5000);
+    if (r[2] !== 0) throw new Error('CFG_CTRL');
+    await readLed();
+    showState(unsaved, msg);
+  } catch {
+    showState(true, op === CTRL_SAVE ? '저장하지 못했다' : '보드가 답하지 않는다');
+  }
+}
+
+// ── Vial 잠금 해제 조합 ─────────────────────────────────
+//
+// ★ 키 값을 보내지 않는다. 보드가 직접 눌린 키를 보고 배운다 (link_cfg.h).
+async function readUnlock(op = 0) {
+  const r = await call(CMD_CFG_UNLOCK, [op], 2000);
+  if (r[2] !== 0) throw new Error('CFG_UNLOCK');
+
+  unlock = [...r.slice(6, 6 + r[5])];
+  $('unlockKeys').textContent = unlockText();
+  return { state: r[3], percent: r[4] };
+}
+
+async function learn() {
+  learning = true;
+  $('unlockStart').textContent = '취소';
+  $('unlockBar').style.display = '';
+  $('unlockBar').value = 0;
+  $('unlockNote').textContent = '새 조합(2~4키)을 키보드에서 함께 3초 동안 누르고 있는다. '
+    + '그동안 키 입력은 PC 로 나가지 않는다.';
+
+  try {
+    let s = await readUnlock(1);
+    while (learning && s.state === CAP_WAIT) {
+      await sleep(80);
+      if (!learning) break;
+      s = await readUnlock();
+      $('unlockBar').value = s.percent;
+    }
+    if (learning) {
+      $('unlockNote').textContent = s.state === CAP_DONE
+        ? `저장했다 — 이제 Vial 잠금은 ${unlockText()} 를 5초 동안 눌러 푼다.`
+        : '시간이 지나서 바꾸지 않았다. 다시 하려면 [변경].';
+    }
+  } catch {
+    if (learning) $('unlockNote').textContent = '보드가 답하지 않는다. 조합이 바뀌었는지 다시 연결해 확인한다.';
+  } finally { endLearn(); }
+}
+
+async function cancelLearn() {
+  learning = false;
+  $('unlockNote').textContent = '취소했다.';
+  try { await readUnlock(2); } catch { /* 20초 뒤 보드가 스스로 그만둔다 */ }
+  endLearn();
+}
+
+function endLearn() {
+  learning = false;
+  $('unlockStart').textContent = '변경';
+  $('unlockBar').style.display = 'none';
+}

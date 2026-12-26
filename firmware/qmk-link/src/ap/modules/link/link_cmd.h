@@ -83,6 +83,15 @@
 //   ★ 이름은 INFO 에 못 싣는다. INFO 는 32바이트를 이미 다 쓰고 있고
 //     이름만 24바이트다. 따로 물어보게 한다.
 //
+//   ── 보드 설정 (link_cfg.h) ──                    ← 버전 8
+//     0x0B CFG_GET     rsp [2]결과 [3]밝기(0~100) [4]플래그 [5..7]0 [8..31]레이어색 RGB x 8
+//                          플래그 bit0 = 키 반짝임, bit1 = 저장 안 한 변경이 있다 (읽기 전용)
+//     0x0C CFG_SET     req [3][4][8..31] 위와 같은 자리. RAM 만 바뀐다(미리보기)
+//     0x0D CFG_CTRL    req [2] 0=저장 1=되돌리기 2=LED 기본값
+//     0x0E CFG_UNLOCK  req [2] 0=보기 1=배우기 시작 2=취소
+//                      rsp [2]결과 [3]상태(link_cap_t) [4]진행% [5]개수 [6..9]usage
+//                      ★ 키 값을 받지 않는다. 사람이 눌러야 바뀐다 (link_cfg.h)
+//
 //   ★ 32바이트 리포트라 정의를 한 번에 못 보낸다. Begin -> Data 여러 번 ->
 //     Commit 으로 나눈다. Commit 에서만 플래시를 건드린다 (소거 수명 때문이다).
 //
@@ -111,12 +120,16 @@
 #define LINK_CMD_SEL_SET      0x08
 #define LINK_CMD_HOST_INFO    0x09
 #define LINK_CMD_BOARD_INFO   0x0A
+#define LINK_CMD_CFG_GET      0x0B
+#define LINK_CMD_CFG_SET      0x0C
+#define LINK_CMD_CFG_CTRL     0x0D
+#define LINK_CMD_CFG_UNLOCK   0x0E
 
 #define LINK_RC_OK            0
 #define LINK_RC_FAIL          1
 #define LINK_RC_RANGE         2
 
-#define LINK_CMD_VERSION      7
+#define LINK_CMD_VERSION      8
 
 #define LINK_TREE_VIA         0
 #define LINK_TREE_VIAL        1

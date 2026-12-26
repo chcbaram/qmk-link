@@ -1,6 +1,7 @@
 import { USAGE, NAME_OF } from './usage-table.js';
 import { PRESETS } from './presets.js';
 import { xzStore, xzRead } from './xz.js';
+import { initBoardCfg, loadBoardCfg, closeBoardCfg, isLearning } from './board-cfg.js';
 
 // ── qmk-link raw HID 명령 (firmware/.../link_cmd.h 와 같아야 한다) ──
 const VID = 0x0483;
@@ -37,7 +38,7 @@ const CMD_BOARD_INFO  = 0x0A;   // 버전 5 — 펌웨어 버전
 //   펌웨어를 안 굽고 웹만 새로 고치면(또는 그 반대면) 새 기능이 조용히 안 돈다.
 //   실제로 "키보드 이름이 왜 안 뜨지" 로 한참 헤맸다. 화면이 답하게 한다.
 //   ★ link_cmd.h 의 LINK_CMD_VERSION 을 올리면 여기도 올린다.
-const CMD_VERSION_NEED = 7;
+const CMD_VERSION_NEED = 8;
 const SEL_AUTO        = 0xFF;
 const REPORT_LEN  = 32;
 
@@ -90,7 +91,7 @@ function applyFirmware(vialLocked) {
 
   $('fwNote').textContent = isVial
     ? 'Vial 펌웨어 — 보드에 저장만 하면 Vial 이 장치에서 바로 읽어간다. 파일은 보관용이다.'
-      + (vialLocked ? '  (Vial 잠금 상태 — 매크로 편집 등은 왼쪽 Shift + A 5초로 푼다. 키 읽기는 잠겨도 된다)' : '')
+      + (vialLocked ? '  (Vial 잠금 상태 — 매크로 편집 등은 위 보드 설정에 적힌 조합을 5초 눌러 푼다. 키 읽기는 잠겨도 된다)' : '')
     : 'VIA 펌웨어 — 보드에 담은 뒤 layout-via.json 을 받아 VIA 의 Design 탭에 한 번 넣는다. '
       + '그 뒤로는 꽂는 대로 VIA 가 알아서 고른다.';
   $('fwNote').style.display = '';
@@ -156,6 +157,7 @@ async function attach(dev) {
   showDev(`매트릭스 ${rows}x${cols}, 꽂힌 키보드 ${n}대`
           + (kbds.length ? ` (${kbds.join(', ')})` : ''));
 
+  await loadBoardCfg(cmdVer, firmware === 'vial');
   applyFirmware(locked !== 0);
 
   // ★ poll() 을 시작하기 **전에** 읽는다.
@@ -526,6 +528,8 @@ function esc(t) {
 }
 
 async function disconnect() {
+  await closeBoardCfg();         // 저장 안 한 미리보기를 되돌린다
+
   const d = device;
   device = null;                 // poll 루프가 스스로 끝난다
   paused = false;
@@ -560,7 +564,23 @@ document.addEventListener('visibilitychange', () => {
 function send(sub, ...args) { return sendReport(sub, args, 1000); }
 
 // 플래시를 굽는 명령(COMMIT · ERASE)은 오래 걸린다. 그때만 넉넉히 준다.
-function sendReport(sub, args, timeout) {
+//
+// ★ 한 번에 하나씩만 나간다.
+//
+//   응답을 기다리는 자리(pending)가 하나뿐이라 겹치면 나중 것이 앞의 것을 덮는다.
+//   폴링이 도는 중에 설정 슬라이더가 움직이면 바로 그렇게 된다. 줄을 세운다.
+let sendChain = Promise.resolve();
+
+function sendReport(sub, args, timeout = 1000) {
+  const p = sendChain.then(() => sendOne(sub, args, timeout));
+
+  sendChain = p.catch(() => {});
+  return p;
+}
+
+function sendOne(sub, args, timeout) {
+  if (!device) return Promise.reject(new Error('연결 안 됨'));
+
   const buf = new Uint8Array(REPORT_LEN);
   buf[0] = CMD_PREFIX; buf[1] = sub;
   args.forEach((v, i) => buf[2 + i] = v);
@@ -599,7 +619,8 @@ async function poll() {
       : '(없음)';
 
     // 새로 눌린 것만 마법사에 먹인다
-    for (const u of cur) if (!prevPressed.has(u)) onKeyDown(u);
+    // (잠금 해제 조합을 배우는 중에 누른 것은 배열과 상관없다)
+    if (!isLearning()) for (const u of cur) if (!prevPressed.has(u)) onKeyDown(u);
     prevPressed = cur;
 
     // ★ 키보드를 바꿔 꽂으면 스스로 따라간다.
@@ -1379,6 +1400,7 @@ function exportKle() {
 
 fillPresets();
 fillKeyNames();
+initBoardCfg({ call: sendReport, nameOf: (u) => NAME_OF[u] });
 refreshUi();
 $('loadFile').onclick = openFile;
 $('connect').onclick = connect;

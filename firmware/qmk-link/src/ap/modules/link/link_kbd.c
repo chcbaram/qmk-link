@@ -502,6 +502,7 @@ static void cliCmd(cli_args_t *args)
       // 모디파이어 조합 · 롤오버용. boot 리포트 8바이트를 그대로 준다.
       for (int i=0; i<8 && (i+2) < args->argc; i++)
         report[i] = (uint8_t)args->getData(i+2);
+      if (args->argc >= 11) hold_ms = (uint16_t)args->getData(10);
 
       cliPrintf("가상 리포트를 %d ms 넣는다 — 호스트로는 안 나간다\n", hold_ms);
       simRun(report, hold_ms, 400);
@@ -514,7 +515,7 @@ static void cliCmd(cli_args_t *args)
     cliPrintf("key info\n");
     cliPrintf("key watch\n");
     cliPrintf("key sim tap <usage> [hold_ms]      가상 키 하나 (예: key sim tap 0x04)\n");
-    cliPrintf("key sim report <8바이트> [..]      mods 포함 리포트를 그대로\n");
+    cliPrintf("key sim report <8바이트> [hold_ms] mods 포함 리포트를 그대로\n");
     cliPrintf("  ★ 호스트로는 안 나간다. QMK 가 만든 리포트만 기록해 보여준다\n");
   }
 }

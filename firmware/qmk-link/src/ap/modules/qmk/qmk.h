@@ -45,6 +45,9 @@ uint8_t qmkGetProfile(void);
 // 지금 쓰는 키맵을 다른 프로파일로 베낀다. SLOT 을 새로 만들 때 부른다.
 void    qmkProfileCopyTo(uint8_t profile);
 
+// 지금 켜진 레이어 중 가장 위. QMK 가 꺼져 있거나 패스스루면 0.
+uint8_t qmkGetLayer(void);
+
 // 메인 루프에서 부른다. QMK 가 안 올라왔으면 아무것도 안 한다.
 void qmkUpdate(void);
 

@@ -13,6 +13,7 @@
 #include "usbd_hid.h"
 #include "link_kbd.h"
 #include "kbd_store.h"
+#include "link_cfg.h"
 #include "qmk/qmk.h"
 
 
@@ -22,6 +23,7 @@ void apInit(void)
 {
   cliOpen(HW_UART_CH_CLI, 115200);
 
+  linkCfgInit();
   ledStatusInit();
   kbdStoreInit();
   linkKbdInit();
@@ -78,6 +80,9 @@ void cliLoopIdle(void)
   // USB-A 리포트를 꺼내 QMK / PC 로 보낸다 (link/link_kbd.c)
   linkKbdUpdate();
 #endif
+
+  // 잠금 해제 조합을 배우는 중이면 눌린 키를 지켜본다 (link/link_cfg.c)
+  linkCfgUpdate();
 
   qmkUpdate();
 

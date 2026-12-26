@@ -38,6 +38,7 @@ PC 에는 **VIA / Vial 로 편집 가능한 키보드**로 보이게 한다.
 | **완료** | **09-2 온디바이스 저장** — 저장소 · 업로드 도구 · **Vial 정의 서빙** |
 | **완료** | **09-2-4 PID 전환** — VIA 도 정의를 자동으로 고른다 (`0x5400` + SLOT) |
 | **완료** | **09-3 키맵 프로파일** — **SLOT 이 곧 프로파일.** 키보드마다 키맵이 따로다 |
+| **완료** | **보드 설정** (2026-12-26, 미배포) — LED 밝기 · 레이어 색 · Vial 잠금 해제 조합을 웹에서 바꾼다. 마우스키 수정 |
 
 **릴리스** : **[v1.1.0](https://github.com/chcbaram/qmk-link/releases/tag/v1.1.0)** — 09단계 전부.
 [v1.0.0](https://github.com/chcbaram/qmk-link/releases/tag/v1.0.0) 은 08단계까지.
@@ -314,6 +315,9 @@ void apMain(void)
 | **CRLF 는 지원하지 않는다** | `CLI_KEY_ENTER` 는 CR 만 본다. 호스트 도구가 CR 만 보내면 된다. LF 무시를 넣어 봤지만 정작 `cliKeepLoop()` 중단은 못 고쳐서 되돌렸다 |
 | **리셋 더블클릭은 SDK 라이브러리로** | RP2350 은 RUN 리셋 때 RAM 전원이 내려간다(실측). SRAM · watchdog scratch · POWMAN scratch 전부 지워진다. RP2350 전용 `POWMAN_CHIP_RESET.DOUBLE_TAP` 비트를 `pico_bootsel_via_double_reset` 이 쓴다 |
 | **SLOT 이 곧 키맵 프로파일** | 개념을 둘로 늘리지 않는다. `[SLOT 추가]` 하면 배열과 키맵이 같이 생기고, 새 SLOT 은 쓰던 키맵을 물려받는다. `kbd_sel_t` 의 `profile` 바이트는 남겨 뒀지만 안 쓴다 |
+| **보드 설정은 EEPROM 이 아니라 `0x1F9000`** | EEPROM 은 트리마다 갈라져 있고 Reset EEPROM 에 지워진다. 공용 4KB 에 64B 씩 덧붙인다 (`link/link_cfg.c`). 기존 키맵 · SLOT · 선택 표의 주소와 형식은 그대로다 |
+| **잠금 해제 조합은 사람이 눌러야 바뀐다** | raw HID 는 아무 프로그램이나 연다. 키 값을 받는 명령을 두면 몰래 바꿀 수 있어 잠금의 뜻이 없다. 보드가 3초 눌린 키를 직접 배우고, 그동안 키 입력은 PC 로 안 보낸다 |
+| **`MOUSE_SHARED_EP` 를 켠다** | 원본은 `protocol.mk` 가 켜 주는데 우리는 그 파일을 안 쓴다. 빠지면 컴파일은 되고 마우스키만 통째로 안 먹는다 (v1.2.0 까지) |
 | **EEPROM 을 저장소 *아래*로** | 프로파일 17벌이면 트리당 80KB 다. 저장소 위(`0x1F0000`)에서 키우면 선택 표와 부딪히고, 저장소를 옮기면 담아 둔 배열이 날아간다. 아래(`0x1A0000`/`0x1B4000`)로 내리면 저장소·선택 표 주소가 그대로다 |
 | **키맵 프로파일은 `eeprom.c` 에서 주소만 옮긴다** | `nvm_dynamic_keymap.c` 를 복사해 오는 대신 `eeprom_read_block`/`write_block` 에서 옮긴다. upstream 을 안 건드리고 트리당 파일 한 벌만 본다 |
 | **VID/PID = `0483:5306`** | VID 는 baram 키보드 공통(0x0483). PID 는 안 겹치는 값 — 5200 hs-k / 5201 45k-hs / 5207 qmk-8k / 5211 convex / 5220 Lucky65 / 5230 hola-mini / 5300 esp32-qmk / 5301 qmk-h7s / 5304 WISH60-HE / **5305 WISH61-HE** 다음. ★ 처음엔 5305 를 썼는데 WISH61-HE 와 부딪혀 5306 으로 옮겼다 (2026-09-19). 새 보드는 이 목록을 먼저 갱신한다 |

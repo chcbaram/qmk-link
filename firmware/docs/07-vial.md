@@ -139,6 +139,10 @@ LSFT usage 0xE1 -> row 14, col 1
 A    usage 0x04 -> row  0, col 4
 ```
 
+**★ 이것은 기본값일 뿐이고 웹에서 바꾼다** (`link/link_cfg.c`). upstream 은 조합을
+`vial.c` 의 static 배열로 박아 두므로, 조합을 보는 명령 셋(`get_unlock_status` ·
+`unlock_start` · `unlock_poll`)을 `vial_port.c` 의 `vialServeUnlock()` 이 가로챈다.
+
 ### `matrix_is_on()` 을 우리가 준다
 
 Vial 이 unlock 조합 확인에 쓴다. upstream 은 `quantum/matrix_common.c` 가 주는데

@@ -33,6 +33,9 @@
 //
 //     LSFT usage 0xE1 -> row 14, col 1
 //     A    usage 0x04 -> row  0, col 4
+//
+//   ★ 실제로 쓰는 값은 여기가 아니라 link_cfg.c 다 (웹에서 바꾼다).
+//     vial.c 가 이 매크로 없이는 컴파일되지 않아서 남겨 둔다.
 #define VIAL_UNLOCK_COMBO_ROWS {14, 0}
 #define VIAL_UNLOCK_COMBO_COLS { 1, 4}
 

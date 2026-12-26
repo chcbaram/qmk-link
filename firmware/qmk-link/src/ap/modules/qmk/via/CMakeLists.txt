@@ -49,6 +49,7 @@ file(GLOB QMK_SRC_FILES CONFIGURE_DEPENDS
   ${QMK_QUANTUM_PATH}/eeconfig.c
   ${QMK_QUANTUM_PATH}/color.c
   ${QMK_QUANTUM_PATH}/mousekey.c
+  ${QMK_QUANTUM_PATH}/bitwise.c        # get_highest_layer() 가 biton() 을 부른다
   ${QMK_QUANTUM_PATH}/process_keycode/process_default_layer.c
   ${QMK_QUANTUM_PATH}/process_keycode/process_oneshot.c
   ${QMK_QUANTUM_PATH}/process_keycode/process_quantum.c
