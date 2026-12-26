@@ -285,6 +285,13 @@ bool linkCmdHandle(uint8_t *p_data, uint8_t length, bool vial_locked)
       break;
     }
 
+    case LINK_CMD_MOUSE_STATE:
+    {
+      memset(&p_data[2], 0, length - 2);
+      linkMouseGetState(&p_data[3], &p_data[4]);
+      break;
+    }
+
     case LINK_CMD_CFG_GET:
     {
       const link_cfg_t *p_cfg = linkCfgGet();

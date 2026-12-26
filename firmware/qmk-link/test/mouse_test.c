@@ -407,6 +407,16 @@ static void testMap(void)
   CHECK(key_down[0xD4] == 1 && key_up[0xD4] == 1);
   for (int i=0; i<pc_cnt; i++) CHECK(pc_log[i].buttons == 0);
 
+  {
+    uint8_t b, c[LINK_MOUSE_COUNT_MAX], c2[LINK_MOUSE_COUNT_MAX];
+    linkMouseGetState(&b, c);
+    RX(0, 0x10, 0,0, 0,0, 2); RX(0, 0, 0,0, 0,0, 0xFF); RX(0, 1, 0,0, 0,0, 0);
+    run(5);
+    linkMouseGetState(&b, c2);
+    CHECK(b == 1 && (uint8_t)(c2[4]-c[4]) == 1 && (uint8_t)(c2[0]-c[0]) == 1 && c2[3] == c[3]);
+    CHECK((uint8_t)(c2[8]-c[8]) == 2 && (uint8_t)(c2[9]-c[9]) == 1);
+  }
+
   printf("9. 키보드로 누른 마우스 버튼으로 끌기\n");
   boot();
   tuh_hid_mount_cb(1, 0, desc_16bit, sizeof(desc_16bit));

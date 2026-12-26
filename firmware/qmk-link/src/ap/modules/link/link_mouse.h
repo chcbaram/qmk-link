@@ -28,6 +28,12 @@ static inline bool linkMouseIsUsage(uint8_t usage)
   return usage >= LINK_USAGE_MOUSE_BTN && usage <= LINK_USAGE_MOUSE_END;
 }
 
+// 웹이 "지금 누른 게 어느 버튼인지" 를 보여 줄 때 쓴다. 키맵을 타기 전 값이다.
+//   p_count[0..7] 버튼 1~8 누른 횟수, [8..11] 휠 칸 수 (LINK_USAGE_MOUSE_BTN 부터 순서대로)
+//   횟수로 주는 것은 짧은 클릭과 휠 한 칸을 묻는 사이에 놓치지 않으려는 것이다.
+#define LINK_MOUSE_COUNT_MAX      12
+void linkMouseGetState(uint8_t *p_buttons, uint8_t *p_count);
+
 void linkMouseUpdate(void);
 
 

@@ -51,6 +51,8 @@ static int32_t acc_y     = 0;
 static int32_t acc_wheel = 0;
 static int32_t acc_pan   = 0;
 
+static uint8_t  state_count[LINK_MOUSE_COUNT_MAX];
+
 static uint8_t  wheel_pend[WHEEL_DIR_MAX];
 static bool     wheel_is_down = false;
 static uint8_t  wheel_dir     = 0;
@@ -89,6 +91,10 @@ static void setButtons(uint8_t instance, uint8_t buttons)
   if (diff == 0) return;
 
   if (buttons & diff) ledStatusKeyEvent();
+  for (int i=0; i<8; i++)
+  {
+    if (buttons & diff & (1<<i)) state_count[i]++;
+  }
   if (is_dirty) sendStep();                 // 바뀌기 전 상태를 먼저 내보낸다
 
   src_buttons[instance] = buttons;
@@ -115,6 +121,8 @@ static void addWheel(uint8_t dir, int32_t count)
   uint16_t keycode = LINK_USAGE_MOUSE_WHEEL + dir;
 
   if (count <= 0) return;
+
+  state_count[8 + dir] += (uint8_t)count;
   if (is_qmk == true) keycode = qmkGetKeycode(LINK_USAGE_MOUSE_WHEEL + dir);
 
   // ★ 휠 -> 휠이면 키를 거치지 않는다. 칸 수가 그대로 가야 빠르게 굴려도
@@ -220,6 +228,12 @@ static void readMouse(void)
   }
 }
 
+void linkMouseGetState(uint8_t *p_buttons, uint8_t *p_count)
+{
+  *p_buttons = cur_buttons;
+  memcpy(p_count, state_count, sizeof(state_count));
+}
+
 void linkMouseUpdate(void)
 {
   usbd_hid_kbd_stat_t   dev;
@@ -253,6 +267,12 @@ void linkMouseUpdate(void)
 }
 
 #else
+
+void linkMouseGetState(uint8_t *p_buttons, uint8_t *p_count)
+{
+  *p_buttons = 0;
+  memset(p_count, 0, LINK_MOUSE_COUNT_MAX);
+}
 
 void linkMouseUpdate(void)
 {
