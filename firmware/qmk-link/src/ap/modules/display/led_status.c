@@ -12,7 +12,10 @@
 //   주황 느린 점멸   PC 는 붙었는데 키보드가 없다
 //   계속 켜짐        정상. 색은 지금 레이어다 (웹에서 바꾼다. 기본 0 = 초록)
 //   보라 계속 켜짐   정상 + 레이어 0 + CapsLock 켜짐
-//   흰색 짧게        키가 눌렸다 (최우선, 웹에서 끌 수 있다)
+//   흰색 짧게        키가 눌렸다 (최우선)
+//
+// 소등을 뺀 다섯은 웹에서 하나씩 끌 수 있다 (link_cfg.h 의 LINK_LED_*).
+// 끈 표시는 그 자리가 꺼진 채로 있다. 다 끄면 LED 가 아예 안 켜진다.
 //
 // 아래 색은 전부 0~255 의 "무슨 색인가" 다. 밝기는 ledScale() 이 한 번에 곱한다.
 // WS2812 는 값이 조금만 커도 눈이 아파서 100% 도 LED_LEVEL_MAX 까지만 쓴다.
@@ -44,8 +47,10 @@ static const uint8_t led_key_rgb[3]  = {255, 255, 255};
 
 // CapsLock 이 켜져 있으면 레이어 0 의 색을 바꾼다.
 // 다른 레이어에서는 레이어 색이 이긴다 — 안 그러면 지금 레이어를 알 수 없다.
+// 레이어 색을 꺼 뒀으면 가릴 것이 없으므로 어느 레이어에서나 보여 준다.
 // 호스트가 SET_REPORT 로 알려준다 (usbd_hid.c 의 tud_hid_set_report_cb).
 static const uint8_t led_caps_rgb[3] = {255, 0, 255};
+static const uint8_t led_off_rgb[3]  = {0, 0, 0};
 
 static uint32_t key_time  = 0;
 static bool     key_valid = false;
@@ -110,12 +115,13 @@ void ledStatusKeyEvent(void)
 
 void ledStatusUpdate(void)
 {
-  uint32_t now = millis();
+  uint32_t now    = millis();
+  uint8_t  led_on = linkCfgGetLedOn();
   uint32_t color;
 
   // 서스펜드 중에는 키 반짝임도 하지 않는다.
   if (key_valid == true && (now - key_time) < LED_KEY_FLASH_MS &&
-      linkCfgGet()->key_flash != 0 &&
+      (led_on & LINK_LED_KEY) != 0 &&
       ledStatusGet() != LED_ST_SUSPEND)
   {
     color = ledScale(led_key_rgb);
@@ -128,15 +134,36 @@ void ledStatusUpdate(void)
 
     key_valid = false;
 
-    if (status == LED_ST_READY)
+    switch (status)
     {
-      uint8_t layer = qmkGetLayer();
+      case LED_ST_READY:
+      {
+        uint8_t layer = qmkGetLayer();
 
-      if (layer < LINK_CFG_LAYER_MAX) p_rgb = linkCfgGet()->layer_rgb[layer];
+        if ((led_on & LINK_LED_LAYER) == 0)  p_rgb = led_off_rgb;
+        else if (layer < LINK_CFG_LAYER_MAX) p_rgb = linkCfgGet()->layer_rgb[layer];
 
 #ifdef _USE_HW_USB
-      if (layer == 0 && (usbdHidGetLed() & KEYBOARD_LED_CAPSLOCK)) p_rgb = led_caps_rgb;
+        if ((led_on & LINK_LED_CAPS) != 0 &&
+            (layer == 0 || (led_on & LINK_LED_LAYER) == 0) &&
+            (usbdHidGetLed() & KEYBOARD_LED_CAPSLOCK))
+        {
+          p_rgb = led_caps_rgb;
+        }
 #endif
+        break;
+      }
+
+      case LED_ST_NO_PC:
+        if ((led_on & LINK_LED_NO_PC) == 0) p_rgb = led_off_rgb;
+        break;
+
+      case LED_ST_NO_KBD:
+        if ((led_on & LINK_LED_NO_KBD) == 0) p_rgb = led_off_rgb;
+        break;
+
+      default:
+        break;
     }
 
     // now 를 주기로 나눈 나머지를 쓰면 상태 변수 없이 패턴이 돈다.

@@ -38,7 +38,7 @@ const CMD_BOARD_INFO  = 0x0A;   // 버전 5 — 펌웨어 버전
 //   펌웨어를 안 굽고 웹만 새로 고치면(또는 그 반대면) 새 기능이 조용히 안 돈다.
 //   실제로 "키보드 이름이 왜 안 뜨지" 로 한참 헤맸다. 화면이 답하게 한다.
 //   ★ link_cmd.h 의 LINK_CMD_VERSION 을 올리면 여기도 올린다.
-const CMD_VERSION_NEED = 8;
+const CMD_VERSION_NEED = 9;
 const SEL_AUTO        = 0xFF;
 const REPORT_LEN  = 32;
 

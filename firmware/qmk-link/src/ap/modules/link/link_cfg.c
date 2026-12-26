@@ -176,15 +176,25 @@ const link_cfg_t *linkCfgGet(void)
   return &cfg;
 }
 
-bool linkCfgSetLed(uint8_t bright, uint8_t key_flash, const uint8_t *p_layer_rgb)
+bool linkCfgSetLed(uint8_t bright, uint8_t led_on, const uint8_t *p_layer_rgb)
 {
   if (bright > LINK_CFG_BRIGHT_MAX) return false;
 
   cfg.bright    = bright;
-  cfg.key_flash = key_flash ? 1 : 0;
+  cfg.key_flash = (led_on & LINK_LED_KEY) ? 1 : 0;
+  cfg.led_off   = (uint8_t)(~led_on) & (LINK_LED_ALL & ~LINK_LED_KEY);
   memcpy(cfg.layer_rgb, p_layer_rgb, sizeof(cfg.layer_rgb));
 
   return true;
+}
+
+uint8_t linkCfgGetLedOn(void)
+{
+  uint8_t on = LINK_LED_ALL & ~LINK_LED_KEY & ~cfg.led_off;
+
+  if (cfg.key_flash != 0) on |= LINK_LED_KEY;
+
+  return on;
 }
 
 bool linkCfgSave(void)
@@ -202,7 +212,7 @@ void linkCfgRevert(void)
 
 void linkCfgDefaultLed(void)
 {
-  linkCfgSetLed(cfg_default.bright, cfg_default.key_flash,
+  linkCfgSetLed(cfg_default.bright, LINK_LED_ALL,
                 (const uint8_t *)cfg_default.layer_rgb);
 }
 
@@ -344,7 +354,10 @@ void cliCmd(cli_args_t *args)
     uint32_t   idx = recScan(&tmp, &found);
 
     cliPrintf("bright    : %d %%\n", cfg.bright);
-    cliPrintf("key flash : %s\n", cfg.key_flash ? "on" : "off");
+    cliPrintf("led on    : key %d  layer %d  caps %d  no-pc %d  no-kbd %d\n",
+              !!(linkCfgGetLedOn() & LINK_LED_KEY),   !!(linkCfgGetLedOn() & LINK_LED_LAYER),
+              !!(linkCfgGetLedOn() & LINK_LED_CAPS),  !!(linkCfgGetLedOn() & LINK_LED_NO_PC),
+              !!(linkCfgGetLedOn() & LINK_LED_NO_KBD));
     for (int i = 0; i < LINK_CFG_LAYER_MAX; i++)
       cliPrintf("layer %d   : %02X%02X%02X\n", i,
                 cfg.layer_rgb[i][0], cfg.layer_rgb[i][1], cfg.layer_rgb[i][2]);

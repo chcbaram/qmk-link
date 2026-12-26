@@ -25,14 +25,29 @@
 #define LINK_CFG_UNLOCK_MAX     4
 #define LINK_CFG_BRIGHT_MAX     100
 
+// LED 로 무엇을 보여 줄지. 하나씩 끌 수 있고, 다 끄면 LED 가 아예 안 켜진다.
+// ★ 비트 자리는 raw HID 명령의 플래그와 같다 (link_cmd.h). bit1 은 거기서 따로 쓴다.
+#define LINK_LED_KEY            (1<<0)      /* 키를 누를 때 흰색 */
+#define LINK_LED_LAYER          (1<<2)      /* 정상일 때 레이어 색 */
+#define LINK_LED_CAPS           (1<<3)      /* CapsLock 보라 */
+#define LINK_LED_NO_PC          (1<<4)      /* PC 미연결 빨강 점멸 */
+#define LINK_LED_NO_KBD         (1<<5)      /* 키보드 없음 주황 점멸 */
+#define LINK_LED_ALL            (LINK_LED_KEY | LINK_LED_LAYER | LINK_LED_CAPS | \
+                                 LINK_LED_NO_PC | LINK_LED_NO_KBD)
+
 
 typedef struct __attribute__((packed))
 {
   uint8_t bright;                           /* 0~100. 0 이면 LED 를 끈다 */
-  uint8_t key_flash;                        /* 키를 누를 때 흰색으로 반짝인다 */
+  uint8_t key_flash;                        /* LINK_LED_KEY 가 켜져 있나 */
   uint8_t layer_rgb[LINK_CFG_LAYER_MAX][3]; /* 웹 색상값 그대로 (0~255) */
   uint8_t unlock_cnt;
   uint8_t unlock_key[LINK_CFG_UNLOCK_MAX];  /* HID usage */
+
+  // ★ 끈 것을 적는다 (LINK_LED_*, KEY 빼고).
+  //   이 칸이 없던 기록은 여기가 0 이다. "끈 것 없음" 으로 읽혀야 옛 설정이 산다.
+  //   칸을 더할 때도 이렇게 뒤에 붙이고 0 이 기본이 되게 한다.
+  uint8_t led_off;
 } link_cfg_t;
 
 typedef enum
@@ -52,7 +67,11 @@ void linkCfgUpdate(void);
 const link_cfg_t *linkCfgGet(void);
 
 // LED 설정만 바꾼다 (RAM). 잠금 해제 조합은 이 길로 못 바꾼다.
-bool linkCfgSetLed(uint8_t bright, uint8_t key_flash, const uint8_t *p_layer_rgb);
+// led_on : LINK_LED_* 를 OR 한 것
+bool linkCfgSetLed(uint8_t bright, uint8_t led_on, const uint8_t *p_layer_rgb);
+
+// 켜 둔 표시들 (LINK_LED_*).
+uint8_t linkCfgGetLedOn(void);
 
 bool linkCfgSave(void);
 void linkCfgRevert(void);          // 저장된 값으로 되돌린다

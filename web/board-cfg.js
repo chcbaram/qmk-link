@@ -13,8 +13,12 @@ const CMD_CFG_UNLOCK = 0x0E;
 const CTRL_SAVE = 0, CTRL_REVERT = 1, CTRL_DEFAULT = 2;
 const CAP_WAIT  = 1, CAP_DONE    = 2;               // link_cap_t
 
-const VERSION_MIN = 8;                              // 이 명령들이 생긴 버전
+const VERSION_MIN = 9;                              // LED 표시를 하나씩 끄는 버전
 const LAYER_MAX   = 8;
+
+// LED 표시 — link_cfg.h 의 LINK_LED_* 와 같아야 한다. bit1 은 "저장 안 함" 이다.
+const LED_ON = { cfgOnKey: 0x01, cfgOnLayer: 0x04, cfgOnCaps: 0x08, cfgOnNoPc: 0x10, cfgOnNoKbd: 0x20 };
+const FLAG_UNSAVED = 0x02;
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -57,7 +61,7 @@ export function initBoardCfg(opt) {
   }
 
   $('cfgBright').oninput  = preview;
-  $('cfgFlash').onchange  = preview;
+  for (const id in LED_ON) $(id).onchange = preview;
   $('cfgSave').onclick    = () => ctrl(CTRL_SAVE, '저장했다');
   $('cfgRevert').onclick  = () => ctrl(CTRL_REVERT, '저장된 값으로 되돌렸다');
   $('cfgDefault').onclick = () => ctrl(CTRL_DEFAULT, '기본값이다. 저장해야 남는다');
@@ -116,27 +120,32 @@ async function readLed() {
   if (r[2] !== 0) throw new Error('CFG_GET');
 
   $('cfgBright').value  = r[3];
-  $('cfgFlash').checked = (r[4] & 1) !== 0;
+  for (const id in LED_ON) $(id).checked = (r[4] & LED_ON[id]) !== 0;
   for (let i = 0; i < LAYER_MAX; i++) {
     $('cfgLayer' + i).value = '#' + [...r.slice(8 + i * 3, 11 + i * 3)]
       .map(v => v.toString(16).padStart(2, '0')).join('');
   }
-  showState((r[4] & 2) !== 0);
+  showState((r[4] & FLAG_UNSAVED) !== 0);
 }
 
 function showState(isUnsaved, msg) {
   unsaved = isUnsaved;
   $('cfgBrightVal').textContent = $('cfgBright').value === '0' ? '끔' : $('cfgBright').value + '%';
+  $('cfgAllOff').style.display = ledFlags() === 0 ? '' : 'none';
   $('cfgSave').disabled   = !unsaved;
   $('cfgRevert').disabled = !unsaved;
   $('cfgState').textContent = msg || (unsaved ? '● 저장 안 함 — 지금은 미리보기다' : '');
+}
+
+function ledFlags() {
+  return Object.keys(LED_ON).reduce((v, id) => v | ($(id).checked ? LED_ON[id] : 0), 0);
 }
 
 function ledArgs() {
   const a = new Array(30).fill(0);        // 리포트의 [2..31]
 
   a[1] = Number($('cfgBright').value);
-  a[2] = $('cfgFlash').checked ? 1 : 0;
+  a[2] = ledFlags();
   for (let i = 0; i < LAYER_MAX; i++) {
     const v = parseInt($('cfgLayer' + i).value.slice(1), 16);
 

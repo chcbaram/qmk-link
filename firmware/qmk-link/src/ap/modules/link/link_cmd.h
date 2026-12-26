@@ -85,7 +85,10 @@
 //
 //   ── 보드 설정 (link_cfg.h) ──                    ← 버전 8
 //     0x0B CFG_GET     rsp [2]결과 [3]밝기(0~100) [4]플래그 [5..7]0 [8..31]레이어색 RGB x 8
-//                          플래그 bit0 = 키 반짝임, bit1 = 저장 안 한 변경이 있다 (읽기 전용)
+//                          플래그 : 켜 둔 LED 표시 (LINK_LED_*)             ← 버전 9
+//                                   bit0 키 반짝임  bit2 레이어 색  bit3 CapsLock
+//                                   bit4 PC 미연결  bit5 키보드 없음
+//                                   bit1 저장 안 한 변경이 있다 (읽기 전용)
 //     0x0C CFG_SET     req [3][4][8..31] 위와 같은 자리. RAM 만 바뀐다(미리보기)
 //     0x0D CFG_CTRL    req [2] 0=저장 1=되돌리기 2=LED 기본값
 //     0x0E CFG_UNLOCK  req [2] 0=보기 1=배우기 시작 2=취소
@@ -129,7 +132,7 @@
 #define LINK_RC_FAIL          1
 #define LINK_RC_RANGE         2
 
-#define LINK_CMD_VERSION      8
+#define LINK_CMD_VERSION      9
 
 #define LINK_TREE_VIA         0
 #define LINK_TREE_VIAL        1

@@ -290,14 +290,14 @@ bool linkCmdHandle(uint8_t *p_data, uint8_t length, bool vial_locked)
 
       memset(&p_data[2], 0, length - 2);
       p_data[3] = p_cfg->bright;
-      p_data[4] = (p_cfg->key_flash ? 0x01 : 0) | (linkCfgIsDirty() ? 0x02 : 0);
+      p_data[4] = linkCfgGetLedOn() | (linkCfgIsDirty() ? 0x02 : 0);
       memcpy(&p_data[8], p_cfg->layer_rgb, sizeof(p_cfg->layer_rgb));
       break;
     }
 
     case LINK_CMD_CFG_SET:
     {
-      bool ok = linkCfgSetLed(p_data[3], p_data[4] & 0x01, &p_data[8]);
+      bool ok = linkCfgSetLed(p_data[3], p_data[4], &p_data[8]);
 
       memset(&p_data[2], 0, length - 2);
       p_data[2] = ok ? LINK_RC_OK : LINK_RC_RANGE;

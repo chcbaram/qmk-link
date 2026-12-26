@@ -92,6 +92,8 @@
   .cfg .layer { display:flex; flex-direction:column; align-items:center; font-size:12px;
                 color:#5f5f68; gap:2px; }
   .cfg progress { width:180px; }
+  .cfg .opt { display:flex; gap:8px; align-items:center; padding:2px 0; cursor:pointer; }
+  .cfg .opt input { margin:0; }
   button:disabled { color:#b0b0b8; border-color:#e2e2e8; background:#f6f6f8; cursor:default; }
 </style>
 </head>
@@ -214,9 +216,15 @@
         <span>레이어 색</span>
         <div class="row" id="cfgLayers"></div>
 
-        <label for="cfgFlash">키 반짝임</label>
-        <label class="row"><input type="checkbox" id="cfgFlash">
-          키를 누를 때 흰색으로 반짝인다</label>
+        <span>LED 표시</span>
+        <div>
+          <label class="opt"><input type="checkbox" id="cfgOnLayer"> 레이어 색 <span class="note">평소에 켜져 있는 색</span></label>
+          <label class="opt"><input type="checkbox" id="cfgOnKey"> 키 누름 <span class="note">흰색 짧게</span></label>
+          <label class="opt"><input type="checkbox" id="cfgOnCaps"> CapsLock <span class="note">보라 (레이어 색이 켜져 있으면 레이어 0 에서만)</span></label>
+          <label class="opt"><input type="checkbox" id="cfgOnNoPc"> PC 미연결 <span class="note">빨강 빠른 점멸</span></label>
+          <label class="opt"><input type="checkbox" id="cfgOnNoKbd"> 키보드 없음 <span class="note">주황 느린 점멸</span></label>
+          <div class="note" id="cfgAllOff" style="display:none">모두 껐다 — LED 가 아예 켜지지 않는다.</div>
+        </div>
 
         <span></span>
         <div class="row">
